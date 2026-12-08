@@ -823,7 +823,7 @@ class Lab:
         self.lock = threading.RLock()
         self.admin = Admin()
         self.pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="observer")
-        self.workload = {"mode": "direct", "producers": 2, "consumers": 2, "rate": 50,
+        self.workload = {"mode": "proxy", "producers": 2, "consumers": 2, "rate": 2,
                          "sub_type": "Key_Shared", "work_ms": 0, "conversations": 5000, "seed": 1}
         self.draining = False  # a reconciliation is draining
         self.holds: set = set()  # why producers are paused now (reconcile, handover); empty: sending
@@ -4456,16 +4456,19 @@ class DeadlineReader(io.RawIOBase):
 
 
 def accepts_gzip(header) -> bool:
-    """Whether an Accept-Encoding header allows gzip (a q of 0 refuses it)."""
+    """Whether an Accept-Encoding header allows gzip: an explicit gzip entry decides, else "*" does
+    (RFC 9110); a q of 0, or one that cannot be read, refuses it."""
+    q = {}
     for part in str(header or "").split(","):
         name, _, params = part.strip().partition(";")
-        if name.strip().lower() in ("gzip", "*"):
-            q = params.strip().removeprefix("q=").strip() if params.strip().startswith("q=") else "1"
-            try:
-                return float(q) > 0
-            except ValueError:
-                return False
-    return False
+        params = params.strip()
+        v = params.removeprefix("q=").strip() if params.startswith("q=") else "1"
+        try:
+            q.setdefault(name.strip().lower(), float(v))
+        except ValueError:
+            q.setdefault(name.strip().lower(), 0.0)
+    w = q.get("gzip", q.get("*", 0.0))
+    return w > 0
 
 
 class StreamOut:

@@ -674,10 +674,16 @@ class WorkloadRunTest(Fixture):
         self.assertTrue(rec["recovery"]["verified"])
 
     def test_precondition_reads_the_workload(self):
-        self.lab.workload["mode"] = "proxy"
+        self.lab.workload["mode"] = None  # neither direct nor proxy: refused, nothing changed
         rec = self.run_exp("proxy")
         self.assertEqual(rec["state"], "aborted")
         self.assertEqual(self.lab.calls, [])
+
+    def test_proxy_runs_from_proxy_mode_and_switches_to_direct(self):
+        self.lab.workload["mode"] = "proxy"
+        rec = self.run_exp("proxy")
+        self.assertNotEqual(rec["state"], "aborted")
+        self.assertEqual(self.lab.calls[0], ("apply", {"mode": "direct"}))
 
 
 class CatalogTest(unittest.TestCase):

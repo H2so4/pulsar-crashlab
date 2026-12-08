@@ -524,7 +524,7 @@ graded.
 | Lose ZooKeeper's quorum for 15 s (`zk`) | stop members 1 and 2 for 15 s | when the members' own readings first showed no quorum inside the verified window, when the quorum came back (reported as recovery when that is after the window), and acks, receives, errors and stalls while no quorum was seen inside the window |
 | Shared vs Key_Shared order (`order`) | switch the subscription to Shared (`rate`, `conversations`) | first deliveries after a later message of the same conversation, repeat deliveries that arrived late (counted apart), duplicates |
 | Slow consumers, backpressure (`backlog`) | consumers spend `work_ms` per message at a producer `rate` | backlog growth and peak, peak producer pending sends |
-| Direct vs proxy (`proxy`) | switch clients to the proxy | publish p50 and p99 direct and through the proxy |
+| Direct vs proxy (`proxy`) | switch clients to the other of direct and proxy (the lab starts through the proxy) | publish p50 and p99 direct and through the proxy |
 
 Parameters, with their range and default: `order` rate 1 to 500 (100) and conversations
 1 to 200000 (200); `backlog` rate 1 to 2000 (100) and work_ms 1 to 1000 (25);

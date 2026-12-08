@@ -116,7 +116,7 @@
   .edge.down { stroke: var(--bad) !important; stroke-dasharray: 5 5; opacity: .55; }
   .edge.waiting { stroke: var(--amber) !important; stroke-dasharray: 5 5; opacity: .6; animation: dash 1s linear infinite; }
   .edge.flash { animation: eflash 1.6s ease-out; }
-  @keyframes eflash { 0% { opacity: 1; stroke-width: 6; } }
+  @keyframes eflash { 0% { opacity: 1; stroke-width: 3; } }
   .edge.leaving { opacity: 0 !important; }
   .dot.hollow { fill: var(--bg); stroke-width: 1.6; }
   .ver-sum { margin: 4px 0 10px; } .ver-sum b { font-weight: 650; } .ver-sum .warn { color: var(--amber); }
@@ -3760,7 +3760,7 @@ const writeHops = (c, k) => [[() => A.cb(c), () => A.t(k)]];
 function edge(key, kind, hops, color, rel) {
   let e = edges.get(key);
   if (!e) {
-    e = {key, kind, el: svg("path", {class: `edge ${kind} hlable`}, G.edges), w: 1, tw: 1};
+    e = {key, kind, el: svg("path", {class: `edge ${kind} hlable`}, G.edges), w: 0.6, tw: 0.6};
     e.el.animate([{opacity: 0}, {}], {duration: 600});
     edges.set(key, e);
   }
@@ -3930,7 +3930,9 @@ function render(f) {
   brokers.forEach((b, i) => {
     const o = node(`b:${baseName(b.name)}`, "broker"); seenNodes.add(o.key);
     size(o, bw, bh(b.name));
-    setT(o, 500 - span / 2 + bw / 2 + i * (bw + bgap), BTOP + o.h / 2, t);
+    // centred on the row's actual width, midway between the producer and consumer columns (x 80 and 920)
+    const rowW = brokers.length * bw + (brokers.length - 1) * bgap;
+    setT(o, 500 - rowW / 2 + bw / 2 + i * (bw + bgap), BTOP + o.h / 2, t);
     o.rect.style.stroke = b.live ? bc(b.name) : "";
     o.g.classList.toggle("gone", !b.live);
     const bdown = nodeGet(down, b.name);
@@ -4049,7 +4051,7 @@ function render(f) {
     for (const [p, r] of ps) {
       const ch = chips.get(p); if (!ch) continue;
       const e = edge(`s:${a.name}:${p}`, "send", sendHops(o, ch, mode), pc(p), {p, c: a.name, b: ch.owner});
-      e.tw = 1 + 2.2 * Math.log10(1 + r); seenEdges.add(e.key);
+      e.tw = 0.6 + Math.log10(1 + r); seenEdges.add(e.key);
       e.el.classList.toggle("down", conn(a) === false);
       e.el.classList.toggle("unk", conn(a) == null);
       e.el.classList.toggle("waiting", up && !!ch.p && !(ch.ev && ch.ev.cur && ch.p.state === "owned"));
@@ -4065,7 +4067,7 @@ function render(f) {
       const kn = nodes.get(`k:${baseName(k)}`); if (!kn) continue;
       const e = edge(`w:${p.n}:${baseName(k)}`, "write", writeHops(ch, kn), pc(p.n), {p: p.n, k: baseName(k), b: baseName(p.owner)});
       e.el.classList.toggle("unk", !ev.cur);
-      e.tw = 1.3; seenEdges.add(e.key);
+      e.tw = 0.8; seenEdges.add(e.key);
     }
   }
   for (const a of consumers) {
@@ -4077,7 +4079,7 @@ function render(f) {
       const ch = chips.get(p); if (!ch) continue;
       const r = (fl.find(x => x[0] === p) || [0, 0])[1];
       const e = edge(`d:${p}:${a.name}`, "disp", dispHops(ch, o, mode), pc(p), {p, c: a.name, b: ch.owner});
-      e.tw = 1 + 2.2 * Math.log10(1 + r); seenEdges.add(e.key);
+      e.tw = 0.6 + Math.log10(1 + r); seenEdges.add(e.key);
       e.el.classList.toggle("down", conn(a) === false);
       e.el.classList.toggle("unk", conn(a) == null);
       if (o.wasDown && up) flashEl(e.el);

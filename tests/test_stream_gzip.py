@@ -17,7 +17,7 @@ class StreamGzipTest(unittest.TestCase):
         a = self.L.accepts_gzip
         for h in ("gzip, deflate, br", "br;q=1, gzip;q=0.5", "*", "GZIP"):
             self.assertTrue(a(h), h)
-        for h in (None, "", "br", "identity", "gzip;q=0", "gzip;q=x"):
+        for h in (None, "", "br", "identity", "gzip;q=0", "gzip;q=x", "*;q=1, gzip;q=0", "gzip;q=0, *"):
             self.assertFalse(a(h), h)
 
     def test_each_message_decodes_when_written(self):

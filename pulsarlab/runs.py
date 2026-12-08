@@ -4339,6 +4339,8 @@ def judge_backlog(m: Measure):
 
 def judge_proxy(m: Measure):
     b, d = m.summary("baseline")["publish_ms"], m.summary("during")["publish_ms"]
+    if (m.t or {}).get("from") == "proxy":  # started through the proxy, switched to direct
+        b, d = d, b
     items = [item("publish p50 direct", b["p50"], "ms", of_n(b)),
              item("publish p50 via proxy", d["p50"], "ms", of_n(d)),
              item("publish p99 direct", b["p99"], "ms"), item("publish p99 via proxy", d["p99"], "ms")]
@@ -4396,6 +4398,17 @@ def choose_workload(key, want, patch):
         t = {"workload_before": {k: (r.get("workload") or {}).get(k) for k in full}, "patch": full, **full}
         return (t if ok else None), [check(f"workload {key} is {want}", ok, cur)]
     return choose
+
+
+def choose_proxy(r, params):
+    """Direct vs proxy from whichever mode the workload is in: the run switches to the other one
+    (judge_proxy reads the baseline as the starting mode)."""
+    cur = (r.get("workload") or {}).get("mode")
+    ok = cur in ("direct", "proxy")
+    if not ok:
+        return None, [check("workload mode is direct or proxy", False, cur)]
+    t, checks = choose_workload("mode", cur, {"mode": "proxy" if cur == "direct" else "direct"})(r, params)
+    return {**t, "from": cur}, [check("workload mode is direct or proxy", True, cur)]
 
 
 def choose_scale(r, params):
@@ -4456,9 +4469,9 @@ SPECS = {s.id: s for s in (
          workload_back, judge_backlog, 40, workload=True, part_readings=("backlog",),
          params={"rate": (1, 2000, 100), "work_ms": (1, 1000, 25)}),
     Spec("proxy", "Direct vs proxy",
-         "Switch clients to connect through the proxy. What changes?",
-         "the lab's own clients", "workload mode proxy (restarts the clients: a new epoch)",
-         choose_workload("mode", "direct", {"mode": "proxy"}),
+         "Switch clients between connecting directly and through the proxy. What changes?",
+         "the lab's own clients", "workload mode switched to the other of direct and proxy (restarts the clients: a new epoch)",
+         choose_proxy,
          lambda t, p: {"kind": "workload", "patch": t["patch"]},
          lambda t: {"kind": "workload", "patch": t["workload_before"]},
          workload_back, judge_proxy, 30, baseline_s=20, workload=True, reconcile_first=True, settle_s=5,

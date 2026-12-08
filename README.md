@@ -12,8 +12,10 @@ keep flowing.
 
 Everything on the page comes from the cluster itself: broker metrics and admin reads,
 ZooKeeper's four-letter words, BookKeeper's ledger metadata and the client apps' own
-counters. Nothing is simulated or estimated. When the lab doesn't know something, it says
-"unknown" and why.
+counters. Nothing is simulated. Where a figure is the broker's own estimate (backlog) or
+rests on an assumption (a configured session timeout, a fault staying in place between
+read-backs), the page says so. When the lab doesn't know something, it says "unknown" and
+why.
 
 ## Quick start
 
@@ -34,8 +36,9 @@ containers.
 ## What you can do
 
 **Watch the cluster.** The map shows producers, brokers with the partitions they own,
-bookies, consumers, ZooKeeper and the proxy. Sampled messages travel between them at
-their measured send, receipt and delivery times. Other views:
+bookies, consumers, ZooKeeper and the proxy. Sampled messages are drawn at their measured
+send, receipt and delivery times; the hops in between show the recorded partition, owner
+and ledger ensemble, not an observed network path. Other views:
 
 - the bundle ring, showing which broker owns which hash range;
 - the Key_Shared hash wheel;
@@ -69,13 +72,14 @@ is saved.
 | `zk` | Lose ZooKeeper's quorum for 15 s |
 | `order` | Shared vs Key_Shared delivery order |
 | `backlog` | Slow consumers and backpressure |
-| `proxy` | Direct vs proxy latency |
+| `proxy` | Direct vs proxy latency (switches to whichever mode the workload is not in) |
 
 **Check delivery.** Every message belongs to a conversation, and the lab follows each one
 from send to acknowledgement: acked, rejected or ambiguous at send, then delivered or not
 observed delivered, repeated, or out of order. The only evidence is what the clients saw,
-so the lab never claims a message was stored or lost. You can drill down to single
-messages, or trace one message through every hop.
+so the lab never claims a message was stored. It calls a message lost only when a complete
+drain, with complete accounting and every delivery identified, still hasn't delivered it. You can drill down to single messages, or trace
+one message through every hop.
 
 ## The `crashlab` command
 
