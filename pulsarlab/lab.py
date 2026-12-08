@@ -1654,14 +1654,21 @@ class Lab:
                 # a node that stopped, started, restarted or was recreated since the last read: an event, with
                 # whether a fault was active on it (a bookie that exits on its own after its ZooKeeper session
                 # expired, say, is otherwise only a box turning grey)
-                fc = self.faults_current() if "faults" in self.sources else None
-                since = getattr(self, "last_containers_at", None)
-                hist = (self.sources["faults"].gen.value or {}).get("history") if "faults" in self.sources else None
-                ended = [h for h in hist or [] if isinstance(h, dict) and since is not None
-                         and logic.finite(h.get("ended_at")) and h["ended_at"] >= since - 2]
-                for msg in logic.container_changes(getattr(self, "last_containers", None), got["containers"],
-                                                   (fc or {}).get("faults") if fc else None, ended):
-                    self.event("cluster", msg)
+                prev_rows, since = getattr(self, "last_containers", None), getattr(self, "last_containers_at", None)
+                if logic.container_changes(prev_rows, got["containers"], []):
+                    # judged against a fault list read now, after the inspection: the observer's cached list can
+                    # predate the change (a fault that just started would be missing from it)
+                    try:
+                        fl = http_json(f"{OPS_URL}/faults", timeout=2)
+                        faults, hist = fl.get("faults"), fl.get("history")
+                        if not isinstance(faults, list):
+                            faults = None
+                    except Exception:  # noqa: BLE001
+                        faults, hist = None, None
+                    ended = [h for h in hist or [] if isinstance(h, dict) and since is not None
+                             and logic.finite(h.get("ended_at")) and h["ended_at"] >= since - 2]
+                    for msg in logic.container_changes(prev_rows, got["containers"], faults, ended):
+                        self.event("cluster", msg)
                 # the last successful read, whatever failed since: a change during an ops outage is still seen
                 self.last_containers, self.last_containers_at = [dict(c) for c in got["containers"]], time.time()
                 for c in got["containers"]:
