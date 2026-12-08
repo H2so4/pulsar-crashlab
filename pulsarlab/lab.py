@@ -1655,11 +1655,15 @@ class Lab:
                 # whether a fault was active on it (a bookie that exits on its own after its ZooKeeper session
                 # expired, say, is otherwise only a box turning grey)
                 fc = self.faults_current() if "faults" in self.sources else None
+                since = getattr(self, "last_containers_at", None)
+                hist = (self.sources["faults"].gen.value or {}).get("history") if "faults" in self.sources else None
+                ended = [h for h in hist or [] if isinstance(h, dict) and since is not None
+                         and logic.finite(h.get("ended_at")) and h["ended_at"] >= since - 2]
                 for msg in logic.container_changes(getattr(self, "last_containers", None), got["containers"],
-                                                   (fc or {}).get("faults") if fc else None):
+                                                   (fc or {}).get("faults") if fc else None, ended):
                     self.event("cluster", msg)
                 # the last successful read, whatever failed since: a change during an ops outage is still seen
-                self.last_containers = [dict(c) for c in got["containers"]]
+                self.last_containers, self.last_containers_at = [dict(c) for c in got["containers"]], time.time()
                 for c in got["containers"]:
                     lib = c.pop("lib", None)
                     c["jars"] = None if lib is None else parse_jars(lib)  # unread stays unknown (lib_error)

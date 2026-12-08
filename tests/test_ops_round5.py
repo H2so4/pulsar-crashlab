@@ -390,7 +390,15 @@ class VersionsIdentityTest(Lab):
         self.assertTrue(v["started_at"] <= b3["inspected_at"] <= v["read_at"])
         self.assertEqual(len({r["inspected_at"] for r in rows.values()}), 1)  # one inspect for all
         # a stopped container carries the last lines of its log (why it stopped); a running one none
-        self.assertEqual(b1["log_tail"][-1], "Closed component bookie-server in shutdown hook successfully. Exiting.")
+        self.assertEqual(b1["log_tail"], {"exceptions": [], "last": []})  # the fake's lines are not log records
+        got = ops.log_summary(
+            "2026-12-08T23:42:18,226+0000 [t] ERROR a.B - Could not read metadata for ledger: 1468\n"
+            "org.apache.zookeeper.KeeperException$SessionExpiredException: KeeperErrorCode = Session expired\n"
+            "\tat org.apache.Foo.bar(Foo.java:1)\n\t... 4 more\n"
+            "2026-12-08T23:42:18,227+0000 [t] INFO  c.D - Closed component bookie-server. Exiting.\n"
+            "java.util.concurrent.RejectedExecutionException: event executor terminated\n")
+        self.assertEqual(got["exceptions"], [("RejectedExecutionException", 1), ("SessionExpiredException", 1)])
+        self.assertEqual(got["last"], ["ERROR Could not read metadata for ledger: 1468", "INFO Closed component bookie-server. Exiting."])
         self.assertIsNone(b3["log_tail"])
         self.assertIn("exit_code", b1)
 

@@ -1905,23 +1905,28 @@ def _docker_time(v) -> str | None:
     return f"{m[2]} UTC" if m else None
 
 
-def container_changes(prev: list | None, cur: list, faults: list | None) -> list:
+def container_changes(prev: list | None, cur: list, faults: list | None, ended: list | None = None) -> list:
     """What changed in the project's containers between two reads of the ops helper, in words: a
     container that stopped, started, was paused or unpaused, restarted, was recreated, appeared or
     went. Facts only: Docker's state, exit code, its own start and finish times, and for one that
     stopped the last line of its log. Whether a fault was active on it comes from the ops helper's
-    fault list (faults: None when it was not read; then the message says it is not known). The
-    first read (prev None) reports nothing: there is nothing to compare with."""
+    fault list (faults: None when it was not read; then the message says it is not known), and
+    whether one on it ended since the previous read (ended: the faults that ended in between, from
+    the helper's history). The first read (prev None) reports nothing: there is nothing to compare with."""
     if prev is None:
         return []
     labels = {f.get("label") for f in faults or [] if isinstance(f, dict)}
     kinds = {f.get("label"): f.get("kind") for f in faults or [] if isinstance(f, dict)}
+
+    done = {f.get("label"): f.get("kind") for f in ended or [] if isinstance(f, dict)}
 
     def why(label):
         if faults is None:
             return "whether a fault was active on it is not known (the fault list was not read)"
         if label in labels:
             return f"while a {kinds.get(label) or 'fault'} fault the ops helper holds was active on it"
+        if label in done:
+            return f"as the {done[label] or 'fault'} fault on it ended (since the previous read)"
         return "with no fault on it in the ops helper's fault list"
 
     def ended(c):
@@ -1930,10 +1935,15 @@ def container_changes(prev: list | None, cur: list, faults: list | None) -> list
         if c.get("oom_killed") is True:
             bits.append("killed by the kernel for running out of memory")
         bits.append(f"Docker's finish time {fin}" if fin else "finish time not reported")
-        tail = c.get("log_tail")
-        last = tail[-1] if isinstance(tail, list) and tail and isinstance(tail[-1], str) else None
-        log = (f"; its last log line: {last.strip()[:200]}" if last else
-               f"; its log was not read ({c.get('log_tail_error')})" if c.get("log_tail_error") else "")
+        tail, log = c.get("log_tail"), ""
+        if isinstance(tail, dict):
+            exc = [f"{n} ×{k}" for n, k in tail.get("exceptions") or [] if isinstance(n, str) and isinstance(k, int)]
+            last = [x for x in tail.get("last") or [] if isinstance(x, str)]
+            log = ((f"; exceptions named in its last log lines: {', '.join(exc)}" if exc else
+                    "; its last log lines name no exception")
+                   + (f"; its last log record: {last[-1]}" if last else ""))
+        elif c.get("log_tail_error"):
+            log = f"; its log was not read ({c.get('log_tail_error')})"
         return f"({'; '.join(bits)}){log}"
 
     before = {c.get("name"): c for c in prev if isinstance(c, dict)}

@@ -3516,8 +3516,25 @@ JARS: dict = {}  # (container id, started at) -> `ls /pulsar/lib`: fixed while i
 DIGESTS: dict = {}  # image id -> repo digests
 
 
-LOG_TAILS: dict = {}  # (container id, FinishedAt) -> (last log lines, error): read once per ended run
-LOG_TAIL_LINES = 5
+LOG_TAILS: dict = {}  # (container id, FinishedAt) -> (log summary, error): read once per ended run
+LOG_TAIL_LINES = 200
+_STACK = re.compile(r"^\s+(at |\.\.\. \d+ more)")
+_EXC = re.compile(r"([A-Za-z_][\w$.]*(?:Exception|Error))(?=[:\s]|$)")
+_RECORD = re.compile(r"^\d{4}-\d\d-\d\dT[\d:,.]+\S*\s+\[[^\]]*\]\s+(\w+)\s+\S+\s+-\s+(.*)$")
+
+
+def log_summary(text: str) -> dict:
+    """The end of a stopped container's log, summarised: the exception types its last lines name
+    (simple names, most frequent first, at most 5) and its last 3 log records (level and message,
+    stack frames left out). Pure."""
+    lines = [ln for ln in text.splitlines() if ln.strip() and not _STACK.match(ln)]
+    counts: dict = {}
+    for ln in lines:
+        for m in _EXC.finditer(ln):
+            name = re.split(r"[.$]", m[1])[-1]
+            counts[name] = counts.get(name, 0) + 1
+    records = [f"{m[1]} {m[2].strip()[:200]}" for m in map(_RECORD.match, lines) if m]
+    return {"exceptions": sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5], "last": records[-3:]}
 
 
 def versions_view() -> dict:
@@ -3559,8 +3576,8 @@ def versions_view() -> dict:
             lk = (c["Id"], st.get("FinishedAt"))
             if lk not in LOG_TAILS:
                 lg = call(None, ["docker", "logs", "--tail", str(LOG_TAIL_LINES), c["Id"]], timeout=10)
-                LOG_TAILS[lk] = ([ln[:300] for ln in (lg.stdout + lg.stderr).splitlines() if ln.strip()][-LOG_TAIL_LINES:], None) \
-                    if lg.returncode == 0 else (None, (lg.stderr or lg.stdout).strip()[-200:] or f"exit {lg.returncode}")
+                LOG_TAILS[lk] = (log_summary(lg.stdout + lg.stderr), None) if lg.returncode == 0 else \
+                    (None, (lg.stderr or lg.stdout).strip()[-200:] or f"exit {lg.returncode}")
             row["log_tail"], row["log_tail_error"] = LOG_TAILS[lk]
         if image not in DIGESTS:
             d = call(None, ["docker", "image", "inspect", "-f", "{{json .RepoDigests}}", image], timeout=20)

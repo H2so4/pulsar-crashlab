@@ -22,12 +22,19 @@ class ContainerChangesTest(unittest.TestCase):
         """The case seen live: after a pause outlasted its ZooKeeper session, bookie-1 shut itself down."""
         got = logic.container_changes([row("bookie-1")], [row(
             "bookie-1", "exited", exit_code=0, finished="2026-12-08T22:39:04.246Z", oom_killed=False,
-            log_tail=["...", "Closed component bookie-server in shutdown hook successfully. Exiting."])], [])
+            log_tail={"exceptions": [["SessionExpiredException", 4], ["RejectedExecutionException", 3]],
+                      "last": ["INFO Closed component bookie-server in shutdown hook successfully. Exiting."]})], [])
         self.assertEqual(len(got), 1)
         m = got[0]
         self.assertTrue(m.startswith("bookie-1: stopped (exit code 0; Docker's finish time 22:39:04 UTC)"), m)
-        self.assertIn("its last log line: Closed component bookie-server", m)
+        self.assertIn("exceptions named in its last log lines: SessionExpiredException ×4, RejectedExecutionException ×3", m)
+        self.assertIn("its last log record: INFO Closed component bookie-server", m)
         self.assertIn("with no fault on it in the ops helper's fault list", m)
+
+    def test_a_change_as_a_fault_ends_says_so(self):
+        m = logic.container_changes([row("bookie-1", "paused")], [row("bookie-1")], [],
+                                    [{"label": "bookie-1", "kind": "pause"}])[0]
+        self.assertEqual(m, "bookie-1: unpaused, as the pause fault on it ended (since the previous read)")
 
     def test_fault_context_and_unknown_fault_list(self):
         prev, cur = [row("broker-2")], [row("broker-2", "exited", exit_code=137, finished="2026-12-08T22:00:00Z")]
@@ -36,6 +43,8 @@ class ContainerChangesTest(unittest.TestCase):
         self.assertIn("is not known", logic.container_changes(prev, cur, None)[0])
 
     def test_oom_and_missing_details_are_said(self):
+        self.assertIn("its last log lines name no exception", logic.container_changes(
+            [row("bookie-2")], [row("bookie-2", "exited", log_tail={"exceptions": [], "last": []})], [])[0])
         m = logic.container_changes([row("bookie-2")], [row("bookie-2", "exited", oom_killed=True, log_tail_error="boom")], [])[0]
         self.assertIn("exit code not reported", m)
         self.assertIn("killed by the kernel for running out of memory", m)
