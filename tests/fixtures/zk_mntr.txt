@@ -1,0 +1,15 @@
+zk_version	3.9.6-a355171b081b5b60749db8f19cca1528b0df936f, built on 2026-09-03 19:29 UTC
+zk_server_state	follower
+zk_peer_state	following - broadcast
+zk_request_throttle_queue_time_ms{quantile="0.5"}	0.0
+zk_request_throttle_queue_time_ms{quantile="0.9"}	0.0
+zk_request_throttle_queue_time_ms{quantile="0.99"}	2.0
+zk_request_throttle_queue_time_ms_count	1302.0
+zk_request_throttle_queue_time_ms_sum	145.0
+zk_request_throttle_queue_time_ms_created	1.79660906472E9
+zk_global_sessions	19.0
+zk_ephemerals_count	18.0
+zk_outstanding_requests	0.0
+zk_avg_latency	0.9409
+zk_num_alive_connections	6.0
+zk_znode_count	164.0

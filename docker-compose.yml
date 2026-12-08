@@ -1,0 +1,259 @@
+# Multi-node Pulsar cluster for learning how it fails and scales, plus the lab UI (see README.md).
+#   docker compose up -d --wait --build          # lab UI on http://127.0.0.1:8091
+#   docker compose down -v                       # RESET: wipes ZooKeeper and every bookie
+#   PULSAR_VERSION=4.0.x ./crashlab up           # another Pulsar image tag (or set it in .env)
+# State is durable: ZooKeeper and the bookies keep their data on named volumes across
+# restarts, so a restarted bookie comes back with its ledgers. Only `down -v` erases them.
+name: pulsar-crashlab
+
+x-pulsar: &pulsar
+  image: apachepulsar/pulsar:${PULSAR_VERSION:-4.0.14}
+  restart: "no"
+
+x-metadata: &metadata
+  clusterName: lab
+  metadataStoreUrl: zk:zk1:2181,zk2:2181,zk3:2181
+  configurationMetadataStoreUrl: zk:zk1:2181,zk2:2181,zk3:2181
+
+# Three ZooKeeper members: a write needs a majority (2). With one down the other two can still
+# form one (after electing a new leader, if it was the leader); with two down the last cannot
+# accept writes. These settings do not establish how long an election takes or what clients see.
+x-zk: &zk
+  <<: *pulsar
+  command: >
+    bash -c "bin/apply-config-from-env.py conf/zookeeper.conf &&
+             bin/generate-zookeeper-config.sh conf/zookeeper.conf &&
+             exec bin/pulsar zookeeper"
+  environment: &zkenv
+    ZOOKEEPER_SERVERS: zk1:2888:3888,zk2:2888:3888,zk3:2888:3888
+    EXTERNAL_PROVIDED_SERVERS: "true"
+    quorumListenOnAllIPs: "true"
+    PULSAR_MEM: "-Xms128m -Xmx128m"
+  healthcheck:
+    test: ["CMD", "bin/pulsar-zookeeper-ruok.sh"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+
+# A bookie is identified by its hostname, not its IP, and keeps its journal and ledgers on
+# its own volume, so a restart keeps both. It also runs the autorecovery daemon.
+x-bookie: &bookie
+  <<: *pulsar
+  command: >
+    bash -c "bin/apply-config-from-env.py conf/bookkeeper.conf && exec bin/pulsar bookie"
+  environment:
+    <<: *metadata
+    metadataServiceUri: zk+hierarchical://zk1:2181;zk2:2181;zk3:2181/ledgers
+    zkServers: zk1:2181,zk2:2181,zk3:2181
+    useHostNameAsBookieID: "true"
+    # Bookie admin REST on :8000 (network only). The lab reads ledger ensembles from it.
+    httpServerEnabled: "true"
+    dbStorage_writeCacheMaxSizeMb: "32"
+    dbStorage_readAheadCacheMaxSizeMb: "32"
+    dbStorage_rocksDB_blockCacheSize: "16777216"
+    BOOKIE_MEM: "-Xms256m -Xmx256m -XX:MaxDirectMemorySize=256m"
+  # Passive: reads the bookie's own state over its HTTP API (BookieStateService, GET only reads
+  # the state manager). It writes nothing; `bookkeeper shell bookiesanity` would create a ledger
+  # and write entries into the cluster being measured.
+  healthcheck:
+    test: ["CMD-SHELL", "curl -sf http://localhost:8000/api/v1/bookie/state | grep -q '\"running\" *: *true'"]
+    interval: 5s
+    timeout: 5s
+    retries: 40
+    start_period: 20s
+  depends_on:
+    pulsar-init: { condition: service_completed_successfully }
+
+services:
+  zk1:
+    <<: *zk
+    hostname: zk1
+    container_name: pulsar-crashlab-zookeeper-1
+    volumes: [zk1:/pulsar/data]
+  zk2:
+    <<: *zk
+    hostname: zk2
+    container_name: pulsar-crashlab-zookeeper-2
+    volumes: [zk2:/pulsar/data]
+  zk3:
+    <<: *zk
+    hostname: zk3
+    container_name: pulsar-crashlab-zookeeper-3
+    volumes: [zk3:/pulsar/data]
+
+  pulsar-init:
+    <<: *pulsar
+    # Writes cluster metadata once. Safe to rerun: it skips what already exists.
+    command: >
+      bin/pulsar initialize-cluster-metadata --cluster lab
+      --metadata-store zk:zk1:2181,zk2:2181,zk3:2181
+      --configuration-metadata-store zk:zk1:2181,zk2:2181,zk3:2181
+      --web-service-url http://broker:8080 --broker-service-url pulsar://broker:6650
+    environment:
+      PULSAR_MEM: "-Xms128m -Xmx128m"
+    depends_on:
+      zk1: { condition: service_healthy }
+      zk2: { condition: service_healthy }
+      zk3: { condition: service_healthy }
+
+  bookie-1:
+    <<: *bookie
+    hostname: bookie-1
+    container_name: pulsar-crashlab-bookie-1
+    volumes: [bookie1:/pulsar/data]
+  bookie-2:
+    <<: *bookie
+    hostname: bookie-2
+    container_name: pulsar-crashlab-bookie-2
+    volumes: [bookie2:/pulsar/data]
+  bookie-3:
+    <<: *bookie
+    hostname: bookie-3
+    container_name: pulsar-crashlab-bookie-3
+    volumes: [bookie3:/pulsar/data]
+  # A spare, off until an experiment adds it (`docker compose --profile spare up -d bookie-4`).
+  bookie-4:
+    <<: *bookie
+    hostname: bookie-4
+    container_name: pulsar-crashlab-bookie-4
+    volumes: [bookie4:/pulsar/data]
+    profiles: [spare]
+
+  broker:
+    <<: *pulsar
+    # Replicas = broker count. Stateless. Advertises its container IP, so clients that look up
+    # a topic get sent to the exact broker that owns it.
+    command: >
+      bash -c "export advertisedAddress=$$(hostname -i) &&
+               bin/apply-config-from-env.py conf/broker.conf &&
+               exec bin/pulsar broker"
+    environment:
+      <<: *metadata
+      # Each entry is written to 2 bookies (ensemble 2, write quorum 2) and acknowledged only once
+      # both have it (ack quorum 2). With one bookie down, every acknowledged entry was also written
+      # to another bookie, but writes to a ledger on it cannot be acknowledged until the broker
+      # replaces it in the ensemble, which needs 2 other writable bookies. These settings alone
+      # do not establish that a replacement succeeds, or how long writes stall meanwhile.
+      managedLedgerDefaultEnsembleSize: "2"
+      managedLedgerDefaultWriteQuorum: "2"
+      managedLedgerDefaultAckQuorum: "2"
+      # Roll ledgers often so new bookies show up in ensembles within minutes.
+      managedLedgerMaxEntriesPerLedger: "5000"
+      # The observer reads consumer lists from /admin/v2/broker-stats/topics, a snapshot the broker
+      # rebuilds on this period (default 60 s); topic stats calls could assign bundles, so it never uses them.
+      statsUpdateFrequencyInSecs: "5"
+      # The drain's backlog-is-zero gate reads pulsar_subscription_back_log from /metrics; by default
+      # that is an estimate. Precise backlog makes the broker count it exactly at each scrape.
+      exposePreciseBacklogInPrometheus: "true"
+      managedLedgerMinLedgerRolloverTimeMinutes: "0"
+      # Rebalance quickly: check every minute, no 30 minute grace after a move.
+      loadBalancerSheddingIntervalMinutes: "1"
+      loadBalancerSheddingGracePeriodMinutes: "1"
+      defaultNumberOfNamespaceBundles: "16"
+      PULSAR_MEM: "-Xms384m -Xmx384m -XX:MaxDirectMemorySize=256m"
+    deploy:
+      replicas: ${BROKERS:-2}
+    # Passive: /brokers/ready only reports that the broker finished starting (BrokersBase.isReady
+    # reads its service state). /brokers/health would produce and consume a message on a
+    # health-check topic, adding sessions, ledgers and writes to the cluster being measured.
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/admin/v2/brokers/ready"]
+      interval: 5s
+      timeout: 10s
+      retries: 40
+      start_period: 20s
+    depends_on:
+      bookie-1: { condition: service_healthy }
+      bookie-2: { condition: service_healthy }
+      bookie-3: { condition: service_healthy }
+
+  proxy:
+    <<: *pulsar
+    # Stateless front door. Clients that cannot reach broker IPs (anything outside
+    # the network, like your laptop) connect here and the proxy forwards.
+    command: >
+      bash -c "bin/apply-config-from-env.py conf/proxy.conf &&
+               exec bin/pulsar proxy"
+    environment:
+      <<: *metadata
+      PULSAR_MEM: "-Xms128m -Xmx128m -XX:MaxDirectMemorySize=128m"
+    # No host ports: Colima forwards published ports to every host interface, and
+    # the proxy is unauthenticated admin. Use the lab UI or `docker exec`.
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/admin/v2/brokers/lab"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      broker: { condition: service_healthy }
+
+  lab:
+    # Client apps (producers, consumers) plus an observer and the UI.
+    build: .
+    read_only: true
+    environment:
+      LAB_CLUSTER: lab
+      BOOKIE_HOST: bookie-1
+      ZK_HOSTS: zk1:2181,zk2:2181,zk3:2181
+      LAB_DIRECT_URL: pulsar://broker:6650
+      LAB_PROXY_URL: pulsar://proxy:6650
+      PULSAR_ADMIN_URL: http://proxy:8080
+      LAB_OPS_URL: http://ops:8099
+      # Names, besides IP addresses and localhost, the UI's controls accept requests for
+      # (comma-separated; ".example" matches any name under it). Set it in .env.
+      LAB_ALLOWED_HOSTS: ${LAB_ALLOWED_HOSTS:-}
+      WEB_HOST: 0.0.0.0
+      WEB_PORT: "8091"
+      LAB_DATA_DIR: /data/runs
+    volumes:
+      - runs:/data/runs  # experiment run records survive a rebuild; the rest of the container is read-only
+    # The Pulsar client library's native log FIFO (pulsarlab/lab.py ClientLogReader): small, in memory.
+    tmpfs:
+      - /run/lab:size=1m,mode=1777
+    # The only published port. Colima forwards published ports to every host interface,
+    # so nothing else (proxy, admin API, brokers) is published.
+    ports:
+      - "127.0.0.1:${LAB_WEB_PORT:-8091}:8091"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      proxy: { condition: service_healthy }
+
+  ops:
+    # Runs the UI's stop, kill, start and scale buttons and the fault bench's
+    # timed faults. It holds the Docker socket (root on the Docker host), so it
+    # takes only those operations, on lab containers by number, and publishes
+    # no port.
+    build: ./ops
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    environment:
+      DOCKER_CONFIG: /tmp/.docker
+      OPS_PROJECT: pulsar-crashlab
+      OPS_STATE_DIR: /state
+      # The broker count the lab was brought up with: the page's reset scales back to it.
+      OPS_BROKERS: ${BROKERS:-2}
+      # The Pulsar tag as resolved here (shell or .env), for the compose commands ops runs to
+      # add a spare bookie or scale brokers. ops also derives it from the running containers'
+      # image and refuses if compose would create anything else.
+      PULSAR_VERSION: ${PULSAR_VERSION:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./docker-compose.yml:/project/docker-compose.yml:ro
+      - ops-state:/state  # every fault's intent and cleanup status, and the command journal, so a restarted ops carries on
+
+volumes:
+  zk1:
+  zk2:
+  zk3:
+  bookie1:
+  bookie2:
+  bookie3:
+  bookie4:
+  runs:
+  ops-state:

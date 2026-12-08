@@ -1,0 +1,719 @@
+#!/usr/bin/env bash
+# crashlab: start, stop, reset and inspect the lab.
+#
+#   ./crashlab up                 build and start, wait until healthy, print the URL and versions
+#   ./crashlab down [--force]     restore every active fault, read back that none remain, then stop
+#                                 (ops first, after sealing its barrier: checked to have exited unrestarted)
+#   ./crashlab reset [--force] [--yes]
+#                                 down, then delete ZooKeeper's and the bookies' volumes, then up
+#   ./crashlab status             containers, faults and a read-back of the actual state, versions
+#   ./crashlab logs [service...]  recent logs (TAIL=200; extra docker compose logs flags pass through)
+#   ./crashlab ack ID [note]      acknowledge an unresolved cleanup ops reports (status shows its ID):
+#                                 it is closed without a read-back, and kept with the note
+#   ./crashlab journal [N]        what this wrapper ran that changes something (up, down, reset, ack):
+#                                 each command's exact argv, start and end (UTC), exit status and
+#                                 the tail of its output, one JSON object per line (the last N lines)
+#
+# PULSAR_VERSION picks the Pulsar image tag (default in docker-compose.yml), from the
+# environment or .env, as docker compose reads it.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+DC=(docker compose)
+DC_ALL=(docker compose --profile spare)  # includes the spare bookie, so ps, logs and down see it
+
+die() { echo "crashlab: $*" >&2; exit 1; }
+
+ERRF=$(mktemp)
+RUN_ID=""
+on_exit() {
+  local rc=$?
+  rm -f "$ERRF"
+  if [ -n "$RUN_ID" ]; then
+    jline "{\"ev\":\"exit\",\"run\":$(json_str "$RUN_ID"),\"at\":$(json_str "$(utc_now)"),\"exit\":$rc}" ||
+      echo "crashlab: could not write the end of this run to the journal $JOURNAL" >&2
+  fi
+}
+trap on_exit EXIT
+
+# ---- the wrapper's own journal ----------------------------------------------------------
+# Every command this wrapper runs that changes something (docker compose up, stop ops, down,
+# docker volume rm, and the ops_faults script for down and ack, which asks ops to restore, seal,
+# release or acknowledge) is journaled here, beside the script, before it runs and when it ends:
+# one JSON object per line. "invoke"/"exit" bracket a crashlab run (its argv, its exit status);
+# "start"/"end" bracket each command (its exact argv, start and end in UTC wall time, exit status,
+# null when it was killed or its status is not known, and the last 2000 bytes of its output). A
+# command whose start cannot be journaled is not run. ops journals its own commands separately
+# (GET /journal). Every argument (and every other text) is recorded exactly (json_str): a JSON
+# string when its bytes are valid UTF-8, else {"b64": base64 of its bytes}; "argv_b64" on an
+# invoke or start line says whether any argument is in that form. The output tail leaves out
+# the bytes of a character the 2000-byte cut fell inside.
+JOURNAL=${CRASHLAB_JOURNAL:-.crashlab/journal.jsonl}
+JSEQ=0
+JSHOW=()  # when set: the argv to record instead of the command given (a crashlab function)
+JNOTE=""
+
+utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# json_str TEXT: TEXT recorded exactly, as JSON. Bytes that are valid UTF-8 (RFC 3629) are a
+# JSON string of exactly them: \ and " escaped, and every control character (U+0001..U+001F,
+# U+007F) as a \uXXXX escape, so each journal line stays one line. Bytes that are not valid
+# UTF-8 are an object {"b64": "<base64 of the exact bytes>"}. Either way a reader gets back the
+# exact bytes (a shell argument holds no NUL). Matched byte by byte (LC_ALL=C). ASCII is
+# [:cntrl:][:print:]: bash keeps the bytes 0x01 and 0x7F for its own quoting, so a pattern
+# never holds them literally.
+U8_RE='^([[:cntrl:][:print:]]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf][\x80-\xbf]'
+U8_RE+='|\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf][\x80-\xbf]|[\xf1-\xf3][\x80-\xbf][\x80-\xbf][\x80-\xbf]'
+U8_RE+='|\xf4[\x80-\x8f][\x80-\xbf][\x80-\xbf])*$'
+printf -v U8_RE "$U8_RE"  # the \xHH escapes become the bytes the pattern matches
+JSON_CTRL=(01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 7f)
+
+json_str() {
+  local LC_ALL=C s=$1 h c
+  if ! [[ $s =~ $U8_RE ]]; then
+    printf '{"b64":"%s"}' "$(printf '%s' "$1" | base64 | tr -d '\n\r ')"
+    return
+  fi
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  for h in "${JSON_CTRL[@]}"; do
+    printf -v c "\\x$h"
+    s=${s//"$c"/\\u00$h}
+  done
+  printf '"%s"' "$s"
+}
+
+# json_argv ARGS...: a JSON array, each argument as json_str records it.
+json_argv() {
+  local a sep="" out="["
+  for a in "$@"; do out="$out$sep$(json_str "$a")"; sep=","; done
+  printf '%s]' "$out"
+}
+
+# b64_flag JSON: "true" when JSON (from json_argv) holds an argument recorded as {"b64": …}
+# (a JSON string never holds an unescaped {"b64":), else "false".
+b64_flag() { case $1 in *'{"b64":'*) echo true ;; *) echo false ;; esac; }
+
+# jline JSON: append one line to the journal; non-zero when it could not be written.
+jline() {
+  mkdir -p "$(dirname "$JOURNAL")" 2>/dev/null || return 1
+  printf '%s\n' "$1" >>"$JOURNAL" 2>/dev/null
+}
+
+# journal_run ARGS...: start journaling this crashlab run (argv, start time); exits 1 when the
+# journal cannot be written, before anything is changed.
+journal_run() {
+  RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  local argv; argv=$(json_argv ./crashlab "$@")
+  jline "{\"ev\":\"invoke\",\"run\":$(json_str "$RUN_ID"),\"argv\":$argv,\"argv_b64\":$(b64_flag "$argv"),\"cwd\":$(json_str "$PWD"),\"at\":$(json_str "$(utc_now)")}" ||
+    { RUN_ID=""; die "could not write the journal $JOURNAL (set CRASHLAB_JOURNAL to a writable file); nothing was run"; }
+}
+
+# jstart WHAT CMD...: journal a command's start (JSHOW, when set, is the argv recorded instead);
+# prints its id. Non-zero when it could not be written (the command must then not run).
+jstart() {
+  local what=$1; shift
+  JSEQ=$((JSEQ + 1))
+  local id="${RUN_ID:-$$}-$JSEQ-$RANDOM" argv
+  if [ "${#JSHOW[@]}" -gt 0 ]; then argv=$(json_argv "${JSHOW[@]}"); else argv=$(json_argv "$@"); fi
+  jline "{\"ev\":\"start\",\"id\":$(json_str "$id"),\"run\":$(json_str "$RUN_ID"),\"what\":$(json_str "$what"),\"argv\":$argv,\"argv_b64\":$(b64_flag "$argv"),\"note\":$(json_str "$JNOTE"),\"at\":$(json_str "$(utc_now)")}" || return 1
+  printf '%s' "$id"
+}
+
+# drop_cut TEXT: TEXT without the UTF-8 continuation bytes (0x80-0xBF) it starts with: what is
+# left of a character the last-2000-bytes cut fell inside, so an output tail that is valid
+# UTF-8 but for the cut is recorded as a string. Byte by byte (LC_ALL=C).
+drop_cut() {
+  local LC_ALL=C s=$1
+  while [ -n "$s" ] && [[ ${s:0:1} == [$'\x80'-$'\xbf'] ]]; do s=${s:1}; done
+  printf '%s' "$s"
+}
+
+# jend ID EXIT OUTFILE [NOTE]: journal how a command ended (EXIT "null" when not known) with the
+# tail of its output; a failure to write is said on stderr.
+jend() {
+  local tail=""
+  [ -z "$3" ] || [ ! -f "$3" ] || tail=$(tail -c 2000 "$3")
+  tail=$(drop_cut "$tail")
+  jline "{\"ev\":\"end\",\"id\":$(json_str "$1"),\"at\":$(json_str "$(utc_now)"),\"exit\":$2,\"note\":$(json_str "${4:-}"),\"out_tail\":$(json_str "$tail")}" ||
+    echo "crashlab: could not journal the end of command $1 in $JOURNAL" >&2
+}
+
+# mutate WHAT CMD...: run CMD, journaled (jstart, jend); its output (stderr merged into stdout)
+# passes on as it comes and its exit status is mutate's. A command whose start cannot be
+# journaled is not run (exit 1).
+mutate() {
+  local what=$1; shift
+  local id out rcf rc
+  if ! id=$(jstart "$what" "$@"); then
+    echo "crashlab: $what: not run: could not write the journal $JOURNAL" >&2
+    return 1
+  fi
+  out=$(mktemp); rcf=$(mktemp)
+  { rc=0; "$@" || rc=$?; echo "$rc" >"$rcf"; } 2>&1 | tee "$out" || true
+  rc=$(cat "$rcf" 2>/dev/null); case "$rc" in ''|*[!0-9]*) rc=1; jend "$id" null "$out" "exit status not recorded" ;; *) jend "$id" "$rc" "$out" ;; esac
+  rm -f "$out" "$rcf"
+  return "$rc"
+}
+
+journal_show() {
+  if [ ! -e "$JOURNAL" ]; then echo "no journal yet at $JOURNAL"; return 0; fi
+  echo "crashlab journal: $JOURNAL"
+  if [ -n "${1:-}" ]; then
+    case "$1" in *[!0-9]*) die "usage: journal [N]" ;; esac
+    tail -n "$1" "$JOURNAL"
+  else
+    cat "$JOURNAL"
+  fi
+}
+
+# inventory CMD...: run a docker inventory command. Its exit status is passed on: on success
+# it prints the command's output, on failure what docker said, never an empty answer that
+# would read as "nothing there".
+inventory() {
+  local out rc=0
+  out=$("$@" 2>"$ERRF") || rc=$?
+  if [ "$rc" = 0 ]; then printf '%s' "$out"; else printf 'exit %s: %s' "$rc" "$(tail -c 300 "$ERRF" | tr '\n' ' ')"; fi
+  return "$rc"
+}
+
+# service_state SERVICE: prints running or absent; or, with a non-zero status, why docker
+# could not say.
+service_state() {
+  local out
+  out=$(inventory "${DC[@]}" ps --status running -q "$1") || { echo "$out"; return 1; }
+  if [ -n "$out" ]; then echo running; else echo absent; fi
+}
+
+# The ops helper publishes no port: talk to it from inside its own container.
+# ops_faults [down]: list the faults ops keeps on its state volume and read back every Pulsar
+# container's actual state (paused, netem, partition rules) and every helper container ops ran.
+# With down: first hold ops' barrier (it then refuses new faults and operations), then restore
+# every active fault, then read back, renewing the barrier before each step, then seal it for
+# the shutdown. A renewal proves, by ops' own monotonic clock, that the same barrier was held
+# without a break by the same ops process; once one is refused (it expired, or ops restarted)
+# nothing after it is vouched for. Sealing proves the same up to the seal and then holds the
+# barrier with no end until that ops process exits, so no wall-clock time is needed to vouch
+# for the shutdown. The barrier is released again if anything is wrong. Exit 3 unless the
+# barrier held throughout and was sealed, no fault is listed, the read-back saw no fault either,
+# nothing is left in place, everything was read, and nothing changed while it was read. On
+# success down's last line is "@@shutdown-sealed <barrier id>", for stop_ops (cmd_down takes it
+# out of the output).
+ops_faults() {
+  "${DC[@]}" exec -T ops python3 - "$@" <<'EOF'
+import json, math, os, sys, time, urllib.error, urllib.request
+
+OPS = os.environ.get("CRASHLAB_OPS_URL", "http://127.0.0.1:8099")
+HOLD = 900
+
+
+def num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) != float("inf")
+
+
+# C52: a distance printed rounded is printed as a bound. ops measured each one when it answered,
+# and it is printed later, so the time left only shrinks after it and the time overdue only grows.
+def time_left(din):
+    """deadline_in_s, exact when ops answered: rounded up to a tenth it bounds the time left."""
+    return "less than 1 s left" if din < 1 else f"at most {math.ceil(din * 10 - 1e-9) / 10:.1f} s left"
+
+
+def time_overdue(od):
+    """-deadline_in_s, exact when ops answered: rounded down to a tenth it bounds the time overdue."""
+    return ("due (less than 1 s overdue when ops answered)" if od < 1
+            else f"at least {math.floor(od * 10 + 1e-9) / 10:.1f} s overdue")
+
+
+def about(age, when):
+    """An age ops or the lab already rounded to a tenth (or more): not exact, so said as about."""
+    return f"less than 1 s before {when}" if age < 1 else f"about {age:.1f} s before {when}"
+
+
+def call(method, path, body=None):
+    req = urllib.request.Request(OPS + path, method=method,
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=340) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return json.loads(e.read() or b"{}") | {"http_status": e.code}
+    except (OSError, ValueError) as e:
+        return {"error": f"ops not reached: {e}", "http_status": None}
+
+
+down, bad, token, held, seen = sys.argv[1:] == ["down"], [], None, {}, {}
+
+
+def utc(t):
+    """A wall-clock time from ops as a UTC second, or None when it is not one that can be
+    formatted: never raises, whatever ops sent."""
+    try:
+        if isinstance(t, bool) or not isinstance(t, (int, float)) or t != t:
+            return None
+        return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(int(t)))
+    except (OverflowError, OSError, ValueError):
+        return None
+
+if sys.argv[1:2] == ["ack"]:  # ack ID [note]: close an unresolved cleanup obligation by acknowledgement
+    r = call("POST", "/unresolved/ack", {"id": sys.argv[2], **({"note": sys.argv[3]} if len(sys.argv) > 3 else {})})
+    print(f"  {r.get('message') or r.get('error')}")
+    sys.exit(0 if r.get("acknowledged") is True else 3)
+
+
+def renew(step, secs=HOLD):
+    """The barrier taken at the start is still held, unbroken, by the same ops process."""
+    r = call("POST", "/barrier", {"renew": token, "hold": secs})
+    if r.get("id") == held["id"] and r.get("incarnation") == held["incarnation"]:
+        held["until"] = r.get("until")
+        return True
+    bad.append("barrier")
+    print(f"  barrier {held['id']} NOT held at {step}: {r.get('error') or 'ops answered for another barrier or process'}")
+    return False
+
+
+def same_ops(what, reply):
+    """Every reply comes from one ops process (the barrier's, with down)."""
+    inc = reply.get("incarnation")
+    if not inc or inc != (held.get("incarnation") or seen.setdefault("incarnation", inc)):
+        bad.append("incarnation")
+        print(f"  {what} came from another ops process ({inc}) than the rest: ops restarted between the reads")
+
+
+def lost():
+    return down and "barrier" in bad
+
+
+if down:
+    h = call("POST", "/barrier", {"hold": HOLD, "reason": "crashlab down"})
+    token = h.get("token")
+    if not token or not h.get("id") or not h.get("incarnation"):
+        why = h.get("error") or "no barrier id or ops process given"
+        sys.exit(print(f"  could not stop new faults (barrier): {why}") or 3)
+    held = {"id": h["id"], "incarnation": h["incarnation"]}
+    print(f"  new faults and operations refused from now on (barrier {held['id']} held)")
+    if renew("the restore"):
+        r = call("POST", "/restore", {"all": True})
+        for x in r.get("results", []):
+            print(f"  {x['label']}: " + (x["message"] if x["ok"] else "FAILED: " + x["error"]))
+        print(f"  restore: {r.get('message') or r.get('error')}")
+        if r.get("error"):
+            bad.append("restore")
+if not lost() and (not down or renew("the fault list")):
+    v = call("GET", "/faults")
+    if "faults" not in v:
+        bad.append("fault list")
+        print(f"  fault list not read: {v.get('error')}")
+    else:
+        same_ops("the fault list", v)
+        store = v.get("store") or {}
+        if store.get("load_error") or store.get("save_error"):
+            bad.append("state file")
+            print(f"  state file {store['path']}: load error {store.get('load_error')}, save error {store.get('save_error')}")
+        for u in store.get("unresolved") or []:  # faults an earlier run recorded that ops does not carry on with
+            print(f"  unresolved cleanup {u.get('id')}: {u.get('label') or u.get('name') or 'faults not known'}: "
+                  f"{u.get('problem')} ({u.get('cleanup')})")
+            last = u.get("last_check") if isinstance(u.get("last_check"), dict) else {}
+            if last:
+                when = utc(last.get("at"))
+                print(f"    last read back{' at ' + when + ' UTC' if when else ' (time not readable)'}: {last.get('detail')}")
+            print(f"    once nothing is left of it: ./crashlab ack {u.get('id')} \"<note>\"")
+        if store.get("unresolved"):
+            bad.append("unresolved cleanup")
+        for f in v["faults"]:
+            # deadline_in_s (C50): exact monotonic seconds to the timer's end when ops answered,
+            # printed as a bound (C52); left and overdue_s are already rounded, so only fallbacks
+            din, od = f.get("deadline_in_s"), f.get("overdue_s")
+            late = (time_left(din) if num(din) and din > 0 else time_overdue(-din) if num(din)
+                    else f"about {od} s overdue (rounded by ops)" if num(od)
+                    else f"at most {f['left']} s left" if num(f.get("left")) else "time left not known")
+            print(f"  {f['label']}: {f['kind']} ({f.get('phase')}), {late}. {f['what']}")
+            e = f.get("effective") or {}
+            res = {True: "in place", False: "NOT in place"}.get(e.get("ok"), "not known")
+            a = e.get("age_s")
+            age = (f" (read back {about(a, 'ops answered')})" if num(a) and a >= 0
+                   else "" if a is None else " (read-back age not known)")
+            print(f"    {res}{age}: {e.get('why')}")
+            if f.get("error"):
+                print(f"    cleanup error: {f['error']}")
+        print(f"  {len(v['faults'])} fault(s) listed")
+        if v["faults"]:
+            bad.append("faults")
+        start = v.get("startup") or {}
+        for e in start.get("errors") or []:
+            print(f"  at ops startup: {e}")
+        if start.get("done_at") is None:
+            bad.append("startup")
+            print("  ops is still checking for leftovers of an earlier run")
+if not lost() and (not down or renew("the read-back")):
+    a = call("GET", "/audit")
+    if "containers" not in a:
+        bad.append("audit")
+        print(f"  actual state not read: {a.get('error')}")
+    else:
+        same_ops("the read-back", a)
+        for x in a["leftovers"]:
+            print(f"  left in place, no fault listed: {x}")
+        for x in a["unreadable"]:
+            print(f"  not read back: {x}")
+        if a["stopped"]:
+            print(f"  stopped (not a fault ops tracks): {', '.join(a['stopped'])}")
+        for x in a.get("inconsistent", ["this ops does not say whether the fault list held still"]):
+            print(f"  read-back not consistent: {x}")
+        if a.get("active_faults") != []:
+            print(f"  faults listed during the read-back: {a.get('active_faults')}")
+        if down and held["id"] not in [b.get("id") for b in a.get("barrier") or []]:
+            bad.append("barrier")
+            print(f"  barrier {held['id']} not listed as held during the read-back")
+        ok = a["clean"] is True and a.get("consistent") is True and a.get("active_faults") == []
+        print(f"  read back {len(a['containers'])} Pulsar container(s): "
+              + ("nothing left in place, no fault listed" if ok else "NOT clean"))
+        if not ok:
+            bad.append("audit")
+# The final gate: the same barrier, held without a break by the same ops (its monotonic clock),
+# sealed: held on for the shutdown with no end until that ops process exits.
+if down and not bad:
+    r = call("POST", "/barrier", {"seal": token})
+    if r.get("sealed") is True and r.get("id") == held["id"] and r.get("incarnation") == held["incarnation"]:
+        print(f"  barrier {held['id']} sealed and held on for the shutdown: held without a break since it was taken, "
+              "and refusing new faults and operations until this ops process exits")
+        print(f"@@shutdown-sealed {held['id']}", flush=True)
+    else:
+        bad.append("barrier")
+        print(f"  barrier {held['id']} NOT sealed for the shutdown: "
+              f"{r.get('error') or 'ops answered for another barrier or process, or did not say it sealed it'}")
+if bad and token:
+    r = call("POST", "/barrier", {"release": token})
+    print(f"  barrier: {r.get('message') or r.get('error')}")
+sys.exit(3 if bad else 0)
+EOF
+}
+
+# versions [wait seconds]: what the running servers report, read from the lab's own API, with
+# how many report out of how many are expected, and how old the reading is.
+versions() {
+  local st
+  if ! st=$(service_state lab); then
+    echo "  unknown: could not tell whether the lab container is running ($st)"
+    return
+  elif [ "$st" != running ]; then
+    echo "  unknown: the lab container is not running"
+    return
+  fi
+  "${DC[@]}" exec -T lab python - "${1:-0}" <<'EOF'
+import json, os, sys, time, urllib.request
+
+LAB = os.environ.get("CRASHLAB_LAB_URL", "http://127.0.0.1:8091")
+
+def get(path):
+    return json.loads(urllib.request.urlopen(LAB + path, timeout=10).read())
+
+# One read: the versions and their own source's provenance come from the same generation
+# (GET /api/versions), so the evidence is never dated by another generation's freshness.
+deadline, v, src, err = time.monotonic() + float(sys.argv[1]), None, None, ""  # a wait: monotonic
+while True:
+    try:
+        got = get("/api/versions")
+        if not isinstance(got, dict) or "versions" not in got or not isinstance(got.get("source"), dict):
+            keys = sorted(got)[:8] if isinstance(got, dict) else type(got).__name__
+            raise ValueError(f"the lab's versions reply has no versions and source (got {keys})")
+        v, src, err = got["versions"], got["source"], ""
+    except (OSError, ValueError) as e:
+        v, src, err = None, None, f"{e}"
+    if v or time.monotonic() > deadline:
+        break
+    time.sleep(3)
+if err:
+    sys.exit(print(f"  unknown: the versions read failed: {err}"))
+if not v:
+    why = f"; last error: {src['err']}" if src.get("err") else ""
+    sys.exit(print(f"  not read yet (the lab reads them every 10 s){why}"))
+age = src.get("age")
+age = ("age unknown" if not isinstance(age, (int, float)) or isinstance(age, bool) or not 0 <= age < float("inf")
+       else ("read less than 1 s" if age < 1 else f"read about {age:.1f} s") + " before the lab answered"
+       + (" (STALE)" if src.get("stale") is not False else ""))
+print(f"  as the lab last read them: {age} (generation {src.get('generation')})"
+      + (f"; last error: {src['err']}" if src.get("err") else ""))
+
+def unknown(d):
+    return "unknown" + (f" ({d['err']})" if d.get("err") else "")
+
+def group(title, items, key, why):
+    have = [n for n, d in items.items() if d.get(key)]
+    print(f"  {title}: {len(have)} of {len(items)} {why} report a version")
+    for name, d in sorted(items.items()):
+        print(f"    {name}: {d.get(key) or unknown(d)}")
+
+containers = v.get("containers")
+nb = None if containers is None else sum(1 for c in containers if c.get("service") == "broker"
+                                         and c.get("status") == "running")
+group("brokers", v["brokers"], "pulsar",
+      "registered" + (f" ({nb} broker containers running)" if nb is not None else ""))
+group("ZooKeeper", v["zookeeper"], "version", "configured members")
+print(f"  proxy: {v['proxy'].get('pulsar') or unknown(v['proxy'])}")
+print(f"  client: pulsar-client {v['client']['pulsar-client']}, python {v['client']['python']}")
+if v.get("containers_err"):
+    print(f"  images: unknown ({v['containers_err']})")
+for c in containers or []:
+    jars = ", ".join(f"{k} {j}" for k, j in sorted((c.get("jars") or {}).items()))
+    lib = f"; jars: {jars}" if jars else (f"; jars not read: {c['lib_error']}" if c.get("lib_error") else "")
+    print(f"  {c['name']}: {c['ref']} ({c['status']}){lib}")
+EOF
+}
+
+# url: the lab's address as docker compose reports it; when the lookup fails, its exit status
+# and error, as docker said it (never explained as anything else).
+url() {
+  local hp
+  if ! hp=$(inventory "${DC[@]}" port lab 8091); then
+    echo "Lab: unknown (docker compose port lab 8091 failed: $hp)"
+  elif [ -z "$hp" ]; then
+    echo "Lab: unknown (docker compose port lab 8091 printed no address)"
+  else
+    echo "Lab: http://$hp"
+  fi
+}
+
+cmd_up() {
+  local imgs img
+  if ! imgs=$(inventory "${DC[@]}" config --images); then
+    echo "Pulsar image: unknown (docker compose config --images failed: $imgs)"
+  elif img=$(printf '%s\n' "$imgs" | grep -m1 pulsar); then
+    echo "Pulsar image: $img"
+  else
+    echo "Pulsar image: unknown (no image named pulsar in docker compose config --images)"
+  fi
+  mutate "up: build, start and wait until healthy" "${DC[@]}" up -d --build --wait --wait-timeout 900
+  url
+  echo "Versions running:"
+  versions 90
+}
+
+# refuse_or_force MESSAGE: exit 3 without stopping, unless down was given --force (then say so
+# and go on).
+refuse_or_force() {
+  if [ "$force" = 1 ]; then
+    echo "crashlab: $1; stopping anyway (--force)" >&2
+  else
+    echo "crashlab: $1; not stopping. Retry, or stop anyway with --force" >&2
+    exit 3
+  fi
+}
+
+# project_name: the compose project's name, as docker compose resolves it; with a non-zero
+# status, why it could not be read.
+project_name() {
+  local out name
+  out=$(inventory "${DC[@]}" config --format json) || { echo "$out"; return 1; }
+  # the top-level "name" is the first key docker compose prints, pretty-printed or not
+  name=$(printf '%s' "$out" | grep -o '"name": *"[^"]*"' | head -n1 | sed 's/^"name": *"\(.*\)"$/\1/')
+  [ -n "$name" ] || { echo "docker compose config gave no project name"; return 1; }
+  echo "$name"
+}
+
+# cleanup_obligations: with the ops helper not running, list what could still hold a fault:
+# every container of the project, stopped ones included (a stopped or paused target, a kept
+# network namespace), and every helper container any ops ran (labelled crashlab.ops-helper, of
+# whatever project: it holds a target's namespace). No process running is not the same as
+# nothing to clean up. Prints "none", or what exists; with a
+# non-zero status, why it could not be listed (nothing is then known).
+cleanup_obligations() {
+  local all running helpers
+  all=$(inventory "${DC_ALL[@]}" ps -a -q) || { echo "the lab's containers could not be listed ($all)"; return 1; }
+  running=$(inventory "${DC_ALL[@]}" ps -q) || { echo "the lab's running containers could not be listed ($running)"; return 1; }
+  helpers=$(inventory docker ps -a -q --filter label=crashlab.ops-helper) ||
+    { echo "the ops helper containers could not be listed ($helpers)"; return 1; }
+  local n_all n_run n_help
+  n_all=$(printf '%s' "$all" | grep -c . || true)
+  n_run=$(printf '%s' "$running" | grep -c . || true)
+  n_help=$(printf '%s' "$helpers" | grep -c . || true)
+  if [ "$n_all" = 0 ] && [ "$n_help" = 0 ]; then echo none; return 0; fi
+  echo "$n_all container(s) of the lab exist ($n_run running, $((n_all - n_run)) not running: a stopped or paused one can still hold a fault) and $n_help ops helper container(s) (each holds a target's network namespace)"
+}
+
+# down_gate: ops_faults down, its output passed on as it comes, without the @@ lines. Sets
+# GATE_SEALED to the id of the barrier ops sealed for the shutdown (see ops_faults), empty when
+# none was. Its exit status is ops_faults'.
+GATE_SEALED=""
+down_gate() {
+  local line rc=1
+  GATE_SEALED=""
+  while IFS= read -r line; do
+    case "$line" in
+      "@@shutdown-sealed "*) GATE_SEALED=${line#@@shutdown-sealed } ;;
+      "@@rc "*) rc=${line#@@rc } ;;
+      *) printf '%s\n' "$line" ;;
+    esac
+  done < <(r=0; JSHOW=("${DC[@]}" exec -T ops python3 - down); JNOTE="stdin: crashlab's ops_faults script"
+            mutate "down: hold ops' barrier, restore every fault, read back, seal" ops_faults down || r=$?
+            echo "@@rc $r")
+  return "$rc"
+}
+
+# stop_ops OPS_ID STARTED SEALED: stop the ops container first, before anything else, and prove
+# from Docker that the sealed barrier held until ops was gone: ops sealed barrier SEALED (it
+# then refuses new faults and operations until its process exits, by its own monotonic clock,
+# see ops_faults), the one ops container (OPS_ID, read before the restore) is the only one there
+# is, it exited, and it was not restarted since (its StartedAt is still STARTED; ops.py is the
+# container's only process, so the process that sealed the barrier ran until the exit). With
+# ops gone nothing can admit a fault, so the rest of the shutdown needs no barrier. No wall
+# clock is compared: a clock step can neither shorten nor fake the barrier. The stop is bounded
+# (OPS_STOP_POLLS one-second polls, default 120); the bound only keeps down from hanging. Prints
+# what it did; on failure returns 1 with the reason in STOP_WHY.
+STOP_WHY=""
+stop_ops() {
+  local id=$1 started=$2 sealed=$3 pid rc=0 n=0 polls=${OPS_STOP_POLLS:-120} out now_ids st s_at f_at jid
+  STOP_WHY=""
+  if [ -z "$sealed" ]; then STOP_WHY="ops did not seal its barrier for the shutdown"; return 1; fi
+  if ! jid=$(jstart "down: stop ops first (barrier $sealed sealed)" "${DC[@]}" stop -t 10 ops); then
+    STOP_WHY="ops was not stopped: could not write the journal $JOURNAL"
+    return 1
+  fi
+  "${DC[@]}" stop -t 10 ops >"$ERRF" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$n" -ge "$polls" ]; then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      jend "$jid" null "$ERRF" "killed by crashlab after $polls one-second polls; whether ops stopped is not known"
+      STOP_WHY="ops did not stop within $polls one-second polls; its sealed barrier $sealed refuses new faults and operations until ops exits or is restarted (docker compose restart ops)"
+      return 1
+    fi
+    sleep 1
+    n=$((n + 1))
+  done
+  wait "$pid" || rc=$?
+  jend "$jid" "$rc" "$ERRF"
+  if [ "$rc" != 0 ]; then
+    STOP_WHY="docker compose stop ops failed (exit $rc): $(tail -c 300 "$ERRF" | tr '\n' ' '); if ops still runs, its sealed barrier $sealed refuses new faults and operations until it exits or is restarted"
+    return 1
+  fi
+  now_ids=$(inventory "${DC[@]}" ps -a -q ops) || { STOP_WHY="the ops containers could not be listed ($now_ids)"; return 1; }
+  if [ "$now_ids" != "$id" ]; then
+    STOP_WHY="the ops container is not the one that held the barrier (was $id, now: ${now_ids:-none}): ops was recreated"
+    return 1
+  fi
+  out=$(inventory docker inspect -f '{{.State.Status}} {{.State.StartedAt}} {{.State.FinishedAt}}' "$id") ||
+    { STOP_WHY="ops could not be inspected after the stop ($out)"; return 1; }
+  read -r st s_at f_at <<<"$out"
+  if [ "$st" != exited ]; then STOP_WHY="ops is $st after the stop, not exited"; return 1; fi
+  if [ "$s_at" != "$started" ]; then
+    STOP_WHY="ops was restarted during down (started $started, then $s_at): its barrier did not hold throughout"
+    return 1
+  fi
+  echo "  ops stopped at $f_at (Docker's time, shown only), unrestarted, its barrier $sealed sealed until it exited: nothing could admit a fault after it"
+}
+
+# ops_identity: "<container id> <StartedAt>" of the one running ops container; with a non-zero
+# status, why it could not be read.
+ops_identity() {
+  local ids out
+  ids=$(inventory "${DC[@]}" ps --status running -q ops) || { echo "$ids"; return 1; }
+  [ -n "$ids" ] && [ "$(printf '%s\n' "$ids" | grep -c .)" = 1 ] || { echo "not exactly one ops container running (${ids:-none})"; return 1; }
+  out=$(inventory docker inspect -f '{{.State.StartedAt}}' "$ids") || { echo "$out"; return 1; }
+  [ -n "$out" ] || { echo "docker inspect gave no start time for ops"; return 1; }
+  echo "$ids $out"
+}
+
+cmd_down() {
+  local force=0 st left ident=""
+  for a in "$@"; do
+    case "$a" in --force) force=1 ;; *) die "down: unknown option $a" ;; esac
+  done
+  if ! st=$(service_state ops); then
+    refuse_or_force "could not tell whether the ops helper is running ($st), so faults were not restored or checked"
+  elif [ "$st" = running ]; then
+    echo "Restoring every active fault:"
+    if ! ident=$(ops_identity); then
+      refuse_or_force "the ops container could not be identified ($ident), so its barrier could not be followed through the shutdown"
+    elif ! down_gate; then
+      refuse_or_force "faults or leftovers remain, the barrier did not hold, or the state could not be read (above)"
+    elif ! stop_ops "${ident%% *}" "${ident#* }" "$GATE_SEALED"; then
+      refuse_or_force "$STOP_WHY"
+    fi
+  elif ! left=$(cleanup_obligations); then
+    refuse_or_force "the ops helper is not running and $left, so faults were not checked"
+  elif [ "$left" != none ]; then
+    refuse_or_force "the ops helper is not running, so faults cannot be restored or checked, though $left. Start it (docker compose start ops) and retry"
+  fi
+  mutate "down: stop and remove the lab's containers" "${DC_ALL[@]}" down
+}
+
+# volume_state NAME: present, absent, or the error when docker cannot say.
+volume_state() {
+  local out
+  if out=$(docker volume inspect "$1" 2>&1 >/dev/null); then echo present
+  elif printf '%s' "$out" | grep -qi "no such volume"; then echo absent
+  else echo "${out:-docker volume inspect failed}"; fi
+}
+
+cmd_reset() {
+  local down_args=() yes=0
+  for a in "$@"; do
+    case "$a" in --force) down_args+=(--force) ;; --yes) yes=1 ;; *) die "reset: unknown option $a" ;; esac
+  done
+  if [ "$yes" != 1 ]; then
+    [ -t 0 ] || die "reset deletes ZooKeeper's and every bookie's data; pass --yes to confirm"
+    read -r -p "Delete ZooKeeper's and every bookie's data and start fresh? [y/N] " ok
+    [ "$ok" = y ] || [ "$ok" = Y ] || die "reset cancelled"
+  fi
+  cmd_down "${down_args[@]+"${down_args[@]}"}"
+  # Only the cluster's data: the saved experiment runs (volume "runs") are kept.
+  local project vols=() v st
+  project=$(project_name) || die "reset: could not read the compose project name ($project)"
+  for v in zk1 zk2 zk3 bookie1 bookie2 bookie3 bookie4; do
+    st=$(volume_state "${project}_$v")
+    case "$st" in
+      present) vols+=("${project}_$v") ;;
+      absent) ;;
+      *) die "reset: could not tell whether volume ${project}_$v exists: $st" ;;
+    esac
+  done
+  [ "${#vols[@]}" = 0 ] || mutate "reset: remove ZooKeeper's and the bookies' volumes" docker volume rm "${vols[@]}" >/dev/null ||
+    die "reset: could not remove ${vols[*]} (see ./crashlab journal for docker's output)"
+  for v in "${vols[@]+"${vols[@]}"}"; do
+    [ "$(volume_state "$v")" = absent ] || die "reset: volume $v is still there after removing it"
+  done
+  echo "removed volumes (read back absent): ${vols[*]:-none}"
+  cmd_up
+}
+
+cmd_status() {
+  local clean=0 st rc=0  # exit 3 at the end unless the ops helper read back a clean cluster
+  "${DC_ALL[@]}" ps -a || rc=$?
+  [ "$rc" = 0 ] || { echo "  containers not listed (docker compose ps exit $rc)"; clean=3; }
+  echo
+  echo "Faults:"
+  if ! st=$(service_state ops); then
+    echo "  unknown: could not tell whether the ops helper is running ($st)"; clean=3
+  elif [ "$st" = running ]; then
+    ops_faults || clean=3
+  else
+    echo "  unknown: the ops helper is not running"; clean=3
+  fi
+  echo
+  url
+  echo "Versions running:"
+  versions 0
+  return "$clean"
+}
+
+cmd_logs() {
+  "${DC_ALL[@]}" logs --tail "${TAIL:-200}" "$@"
+}
+
+case "${1:-}" in
+  up|down|reset|ack) journal_run "$@" ;;
+esac
+case "${1:-}" in
+  up) shift; cmd_up "$@" ;;
+  down) shift; cmd_down "$@" ;;
+  reset) shift; cmd_reset "$@" ;;
+  status) shift; cmd_status "$@" ;;
+  logs) shift; cmd_logs "$@" ;;
+  ack) shift; [ "$#" -ge 1 ] && [ "$#" -le 2 ] || die "usage: ack ID [note]"
+       JSHOW=("${DC[@]}" exec -T ops python3 - ack "$@"); JNOTE="stdin: crashlab's ops_faults script"
+       mutate "ack: acknowledge unresolved cleanup $1" ops_faults ack "$@" ;;
+  journal) shift; journal_show "$@" ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

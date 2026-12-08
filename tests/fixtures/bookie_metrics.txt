@@ -1,0 +1,23 @@
+# TYPE bookkeeper_server_ADD_ENTRY summary
+bookkeeper_server_ADD_ENTRY{success="false",quantile="0.5", threadPool="ForceWriteThread",thread="0"} NaN
+bookkeeper_server_ADD_ENTRY{success="false",quantile="0.75", threadPool="ForceWriteThread",thread="0"} NaN
+bookkeeper_server_ADD_ENTRY{success="false",quantile="0.95", threadPool="ForceWriteThread",thread="0"} NaN
+bookkeeper_server_ADD_ENTRY{success="false",quantile="0.99", threadPool="ForceWriteThread",thread="0"} NaN
+bookkeeper_server_ADD_ENTRY{success="false",quantile="0.999", threadPool="ForceWriteThread",thread="0"} NaN
+bookkeeper_server_ADD_ENTRY{success="false",quantile="0.9999", threadPool="ForceWriteThread",thread="0"} NaN
+bookkeeper_server_ADD_ENTRY{success="false",quantile="1.0", threadPool="ForceWriteThread",thread="0"} -Infinity
+bookkeeper_server_ADD_ENTRY_count{success="false", threadPool="ForceWriteThread",thread="0"} 0
+bookkeeper_server_ADD_ENTRY_sum{success="false", threadPool="ForceWriteThread",thread="0"} 0.0
+bookkeeper_server_ADD_ENTRY{success="true",quantile="0.5", threadPool="ForceWriteThread",thread="0"} 2.821
+bookkeeper_server_ADD_ENTRY{success="true",quantile="0.75", threadPool="ForceWriteThread",thread="0"} 3.672
+bookkeeper_server_ADD_ENTRY{success="true",quantile="0.95", threadPool="ForceWriteThread",thread="0"} 5.795
+bookkeeper_server_ADD_ENTRY{success="true",quantile="0.99", threadPool="ForceWriteThread",thread="0"} 12.042
+bookkeeper_server_ADD_ENTRY{success="true",quantile="0.999", threadPool="ForceWriteThread",thread="0"} 14.936
+bookkeeper_server_ADD_ENTRY{success="true",quantile="0.9999", threadPool="ForceWriteThread",thread="0"} 14.936
+bookkeeper_server_ADD_ENTRY{success="true",quantile="1.0", threadPool="ForceWriteThread",thread="0"} 14.936
+bookkeeper_server_ADD_ENTRY_count{success="true", threadPool="ForceWriteThread",thread="0"} 16927
+bookkeeper_server_ADD_ENTRY_sum{success="true", threadPool="ForceWriteThread",thread="0"} 475099.0
+bookkeeper_server_ADD_ENTRY_REQUEST_count{success="false"} 0
+bookkeeper_server_ADD_ENTRY_REQUEST_count{success="true"} 0
+bookie_journal_JOURNAL_ADD_ENTRY_count{success="false", journalIndex="0"} 0
+bookie_journal_JOURNAL_ADD_ENTRY_count{success="true", journalIndex="0"} 16950

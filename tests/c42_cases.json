@@ -1,0 +1,175 @@
+[
+ {
+  "name": "an older summary with none of the hole fields",
+  "window": {},
+  "holes": false
+ },
+ {
+  "name": "audit r13 C42 parity: counter_gap_s null without counter_gaps_n (conservative: a hole)",
+  "window": {
+   "counter_gap_s": null
+  },
+  "holes": true
+ },
+ {
+  "name": "counter_gap_s null, counter_gaps_n 0: no stretch",
+  "window": {
+   "counter_gap_s": null,
+   "counter_gaps_n": 0
+  },
+  "holes": false
+ },
+ {
+  "name": "counter_gap_s null, counter_gaps_n 2",
+  "window": {
+   "counter_gap_s": null,
+   "counter_gaps_n": 2
+  },
+  "holes": true
+ },
+ {
+  "name": "counter_gap_s null, counter_gaps_n not a number",
+  "window": {
+   "counter_gap_s": null,
+   "counter_gaps_n": "2"
+  },
+  "holes": true
+ },
+ {
+  "name": "counter_gap_s null, counter_gaps_n a boolean",
+  "window": {
+   "counter_gap_s": null,
+   "counter_gaps_n": true
+  },
+  "holes": true
+ },
+ {
+  "name": "counter_gap_s 0",
+  "window": {
+   "counter_gap_s": 0,
+   "counter_gaps_n": 0
+  },
+  "holes": false
+ },
+ {
+  "name": "counter_gap_s 3.0 (older record: between intervals only)",
+  "window": {
+   "counter_gap_s": 3.0,
+   "counter_gaps_n": 1
+  },
+  "holes": true
+ },
+ {
+  "name": "counter_gap_s a boolean is not a number",
+  "window": {
+   "counter_gap_s": true
+  },
+  "holes": false
+ },
+ {
+  "name": "audit r13 #1 (C44): window 100-200 counted 119-200, only the head uncounted",
+  "window": {
+   "counter_gap_s": 19.0,
+   "counter_gaps_n": 1,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 19.0,
+   "edge_gaps": [
+    [
+     100.0,
+     119.0
+    ]
+   ],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0
+  },
+  "holes": true
+ },
+ {
+  "name": "C44: a whole new summary with nothing uncounted",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0
+  },
+  "holes": false
+ },
+ {
+  "name": "C44: a between stretch of unknown length beside known ends",
+  "window": {
+   "counter_gap_s": null,
+   "counter_gaps_n": 3,
+   "between_gap_s": null,
+   "edge_gap_s": 0.4
+  },
+  "holes": true
+ },
+ {
+  "name": "clock steps of unknown total length",
+  "window": {
+   "clock_step_unattributed_s": null,
+   "clock_step_intervals": 1
+  },
+  "holes": true
+ },
+ {
+  "name": "clock steps counted, length 0",
+  "window": {
+   "clock_step_unattributed_s": 0,
+   "clock_step_intervals": 3
+  },
+  "holes": true
+ },
+ {
+  "name": "clock steps with a length",
+  "window": {
+   "clock_step_unattributed_s": 2.0,
+   "clock_step_intervals": 1
+  },
+  "holes": true
+ },
+ {
+  "name": "no clock steps",
+  "window": {
+   "clock_step_unattributed_s": 0,
+   "clock_step_intervals": 0
+  },
+  "holes": false
+ },
+ {
+  "name": "one unplaced interval",
+  "window": {
+   "unplaced": 1
+  },
+  "holes": true
+ },
+ {
+  "name": "unplaced present but null (not known)",
+  "window": {
+   "unplaced": null
+  },
+  "holes": true
+ },
+ {
+  "name": "unplaced 0",
+  "window": {
+   "unplaced": 0
+  },
+  "holes": false
+ },
+ {
+  "name": "edge_gap_s null (present): a hole of unknown length",
+  "window": {
+   "counter_gap_s": null,
+   "counter_gaps_n": 0,
+   "edge_gap_s": null,
+   "between_gap_s": 0
+  },
+  "holes": true
+ }
+]

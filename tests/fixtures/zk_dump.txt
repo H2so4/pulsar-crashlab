@@ -1,0 +1,80 @@
+SessionTracker dump:
+Session Sets (15)/(19):
+3 expire at Mon Dec 07 09:24:34 GMT 2026:
+	0x300094f269b001c
+	0x100094f2ea50011
+	0x200094f26a10010
+0 expire at Mon Dec 07 09:24:36 GMT 2026:
+0 expire at Mon Dec 07 09:24:38 GMT 2026:
+0 expire at Mon Dec 07 09:24:40 GMT 2026:
+0 expire at Mon Dec 07 09:24:42 GMT 2026:
+0 expire at Mon Dec 07 09:24:44 GMT 2026:
+0 expire at Mon Dec 07 09:24:46 GMT 2026:
+0 expire at Mon Dec 07 09:24:48 GMT 2026:
+0 expire at Mon Dec 07 09:24:50 GMT 2026:
+3 expire at Mon Dec 07 09:24:52 GMT 2026:
+	0x100094f2ea50012
+	0x200094f26a10011
+	0x100094f2ea50013
+1 expire at Mon Dec 07 09:24:54 GMT 2026:
+	0x100094f2ea50002
+5 expire at Mon Dec 07 09:24:56 GMT 2026:
+	0x300094f269b000b
+	0x200094f26a10006
+	0x100094f2ea50001
+	0x300094f269b000c
+	0x300094f269b000a
+0 expire at Mon Dec 07 09:24:58 GMT 2026:
+0 expire at Mon Dec 07 09:25:00 GMT 2026:
+7 expire at Mon Dec 07 09:25:02 GMT 2026:
+	0x100094f2ea50003
+	0x100094f2ea50004
+	0x200094f26a10003
+	0x100094f2ea50000
+	0x300094f269b0007
+	0x300094f269b0006
+	0x200094f26a10004
+ephemeral nodes dump:
+Sessions with Ephemerals (14):
+0x100094f2ea50002:
+	/ledgers/available/bookie-3:3181
+0x200094f26a10006:
+	/ledgers/underreplication/auditorelection/V_0000000007
+0x300094f269b001c:
+0x100094f2ea50003:
+	/ledgers/underreplication/auditorelection/V_0000000006
+0x100094f2ea50000:
+	/ledgers/available/bookie-1:3181
+0x100094f2ea50001:
+	/ledgers/available/bookie-2:3181
+0x200094f26a10003:
+	/loadbalance/brokers/172.19.0.9:8080
+	/namespace/pulsar/172.19.0.9:8080/0x00000000_0xffffffff
+	/namespace/pulsar/lab/172.19.0.9:8080/0x00000000_0xffffffff
+0x300094f269b0006:
+	/namespace/lab/demo/0xe0000000_0xf0000000
+	/namespace/lab/demo/0xb0000000_0xc0000000
+	/namespace/lab/demo/0xc0000000_0xd0000000
+	/namespace/pulsar/lab/172.19.0.10:8080/0x00000000_0xffffffff
+	/namespace/pulsar/172.19.0.10:8080/0x00000000_0xffffffff
+	/loadbalance/leader
+	/loadbalance/brokers/172.19.0.10:8080
+	/namespace/lab/demo/0x50000000_0x60000000
+	/namespace/lab/demo/0x20000000_0x30000000
+0x100094f2ea50012:
+0x100094f2ea50013:
+0x100094f2ea50011:
+0x300094f269b000a:
+	/ledgers/underreplication/auditorelection/V_0000000005
+0x200094f26a10010:
+0x200094f26a10011:
+Connections dump:
+Connections Sets (4)/(4):
+0 expire at Mon Dec 07 09:24:40 GMT 2026:
+1 expire at Mon Dec 07 09:24:50 GMT 2026:
+	ip: /127.0.0.1:38900 sessionId: 0x0
+1 expire at Mon Dec 07 09:25:00 GMT 2026:
+	ip: /172.19.0.7:33022 sessionId: 0x200094f26a10006
+2 expire at Mon Dec 07 09:25:10 GMT 2026:
+	ip: /172.19.0.11:39498 sessionId: 0x200094f26a10004
+	ip: /172.19.0.9:51816 sessionId: 0x200094f26a10003

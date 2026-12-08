@@ -1,0 +1,935 @@
+[
+ {
+  "name": "everything explicit and complete",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": true,
+   "processing": true
+  }
+ },
+ {
+  "name": "audit r12 #1: identity_complete true beside totals.unreadable 1",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 1,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 1
+   }
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": false,
+   "processing": false
+  },
+  "note": "contradictory: the positive count wins over the affirmative flag",
+  "contradictory": true
+ },
+ {
+  "name": "audit r12 #1: saved held with identity false, unreadable 1, one acked message missing",
+  "report": {
+   "verdict": "held",
+   "drained": true,
+   "identity_complete": false,
+   "coverage": {
+    "complete": true
+   },
+   "totals": {
+    "unreadable": 1
+   },
+   "window": {
+    "acked_not_received": 1
+   }
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": false,
+   "processing": false
+  }
+ },
+ {
+  "name": "zero missing exempts identity for held only",
+  "report": {
+   "drained": true,
+   "identity_complete": false,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 2
+   },
+   "window": {
+    "acked_not_received": 0
+   }
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": true,
+   "processing": false
+  }
+ },
+ {
+  "name": "zero unreadable without any flag is not identity",
+  "report": {
+   "drained": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true
+   },
+   "totals": {
+    "unreadable": 0
+   },
+   "window": {
+    "acked_not_received": 0
+   }
+  },
+  "expect": {
+   "identity": null,
+   "loss": false,
+   "held": true,
+   "processing": false
+  }
+ },
+ {
+  "name": "coverage absent",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": false,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "coverage complete null",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": null
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": false,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "coverage complete false",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": false
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": false,
+   "held": false,
+   "processing": false
+  },
+  "contradictory": true,
+  "note": "contradictory: convo reports processing.complete null whenever accounting is incomplete (past its limit processing is not assessed), so processing complete beside accounting false establishes nothing"
+ },
+ {
+  "name": "coverage complete as a string is not true",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": "true"
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": false,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "drained absent",
+  "report": {
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": false,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "drained false",
+  "report": {
+   "drained": false,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": false,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "window absent",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "window acked_not_received null (accounting past its limit)",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": null
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "window acked_not_received as a string",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": "0"
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "window acked_not_received 3",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 3
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "identity flag only on the window, false",
+  "report": {
+   "drained": true,
+   "coverage": {
+    "complete": true
+   },
+   "window": {
+    "identity_complete": false,
+    "acked_not_received": 0
+   }
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": true,
+   "processing": false
+  }
+ },
+ {
+  "name": "identity flag only on totals, true",
+  "report": {
+   "drained": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true
+   },
+   "totals": {
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": true,
+   "processing": true
+  }
+ },
+ {
+  "name": "report flag wins over totals flag",
+  "report": {
+   "drained": true,
+   "identity_complete": false,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": true,
+   "processing": false
+  },
+  "contradictory": true,
+  "note": "contradictory flags: identity is false because a flag says false, not because of precedence"
+ },
+ {
+  "name": "unreadable on the window overrides every true flag",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "unreadable": 3,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": true,
+   "processing": false
+  },
+  "contradictory": true
+ },
+ {
+  "name": "unreadable on the report itself",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   },
+   "unreadable": 1
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": true,
+   "processing": false
+  },
+  "contradictory": true
+ },
+ {
+  "name": "identity_complete as a string is not a flag",
+  "report": {
+   "drained": true,
+   "coverage": {
+    "complete": true
+   },
+   "identity_complete": "true",
+   "processing": {
+    "complete": true
+   },
+   "window": {
+    "acked_not_received": 0
+   }
+  },
+  "expect": {
+   "identity": null,
+   "loss": false,
+   "held": true,
+   "processing": false
+  }
+ },
+ {
+  "name": "processing incomplete",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": false,
+    "unprocessed": 2
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": true,
+   "processing": false
+  }
+ },
+ {
+  "name": "processing absent",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": true,
+   "processing": false
+  }
+ },
+ {
+  "name": "processing complete null",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": null
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": true,
+   "processing": false
+  }
+ },
+ {
+  "name": "empty report",
+  "report": {},
+  "expect": {
+   "identity": null,
+   "loss": false,
+   "held": false,
+   "processing": false
+  }
+ },
+ {
+  "name": "identity flags disagree: report true, window false",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": false,
+    "drained": true
+   }
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": true,
+   "processing": false
+  },
+  "contradictory": true,
+  "note": "contradictory: two explicit flags disagree, so identity is not established (false), whichever comes first"
+ },
+ {
+  "name": "identity flags disagree: report true, totals false",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": false
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true,
+    "drained": true
+   }
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": true,
+   "processing": false
+  },
+  "contradictory": true,
+  "note": "contradictory flags: false"
+ },
+ {
+  "name": "drained true but the window says drained false",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true,
+    "drained": false
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": false,
+   "held": false,
+   "processing": true
+  },
+  "contradictory": true,
+  "note": "contradictory: the drain is not established"
+ },
+ {
+  "name": "drained as a string is not drained",
+  "report": {
+   "drained": "true",
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true,
+    "drained": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": false,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "unreadable 1.0 (a float) counts",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 1.0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true,
+    "drained": true
+   }
+  },
+  "expect": {
+   "identity": false,
+   "loss": false,
+   "held": true,
+   "processing": false
+  },
+  "contradictory": true,
+  "note": "a number > 0"
+ },
+ {
+  "name": "unreadable as a string is not a count",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": "1",
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true,
+    "drained": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": true,
+   "processing": true
+  },
+  "note": "only a number > 0 overrides the flag"
+ },
+ {
+  "name": "acked_not_received 0.0 is a number 0",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0.0,
+    "identity_complete": true,
+    "drained": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": true,
+   "processing": true
+  }
+ },
+ {
+  "name": "acked_not_received false (a boolean) is not a number",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": true,
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": false,
+    "identity_complete": true,
+    "drained": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": false,
+   "processing": true
+  }
+ },
+ {
+  "name": "processing complete as a string is not true",
+  "report": {
+   "drained": true,
+   "identity_complete": true,
+   "coverage": {
+    "complete": true
+   },
+   "processing": {
+    "complete": "true",
+    "unprocessed": 0
+   },
+   "totals": {
+    "unreadable": 0,
+    "identity_complete": true
+   },
+   "window": {
+    "acked_not_received": 0,
+    "identity_complete": true,
+    "drained": true
+   }
+  },
+  "expect": {
+   "identity": true,
+   "loss": true,
+   "held": true,
+   "processing": false
+  }
+ },
+ {
+  "name": "report, totals and window are not objects",
+  "report": {
+   "drained": true,
+   "coverage": true,
+   "totals": 3,
+   "window": [
+    0
+   ],
+   "processing": "complete"
+  },
+  "expect": {
+   "identity": null,
+   "loss": false,
+   "held": false,
+   "processing": false
+  },
+  "note": "malformed parts are absent"
+ }
+]

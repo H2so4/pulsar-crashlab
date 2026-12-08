@@ -1,0 +1,29 @@
+{
+  "15610" : {
+    "ledgerId" : 15610,
+    "metadataFormatVersion" : 3,
+    "ensembleSize" : 2,
+    "writeQuorumSize" : 2,
+    "ackQuorumSize" : 2,
+    "state" : "OPEN",
+    "length" : 0,
+    "lastEntryId" : -1,
+    "ctime" : 1796635235402,
+    "digestType" : "CRC32C",
+    "password" : "",
+    "customMetadata" : {
+      "pulsar/managed-ledger" : "bGFiL2RlbW8vcGVyc2lzdGVudC9vcmRlcnMtcGFydGl0aW9uLTA=",
+      "component" : "bWFuYWdlZC1sZWRnZXI=",
+      "application" : "cHVsc2Fy"
+    },
+    "allEnsembles" : {
+      "0" : [ {
+        "id" : "bookie-3:3181"
+      }, {
+        "id" : "bookie-2:3181"
+      } ]
+    },
+    "closed" : false,
+    "ctoken" : 0
+  }
+}

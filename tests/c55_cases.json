@@ -1,0 +1,1106 @@
+[
+ {
+  "name": "C44 window, no holes, covered_s equal to span_s",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "complete",
+  "lower_bound": false
+ },
+ {
+  "name": "audit r15 2a: C44 fields say no holes, but covered_s is 19 s short",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": 81.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C44 window with 19 s uncounted at its ends",
+  "window": {
+   "counter_gap_s": 19.0,
+   "counter_gaps_n": 1,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 19.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": 81.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C44 with its wall extent (C56): a 0.1 s shortfall is within rounding",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": 99.9,
+   "span_wall_s": 100.0
+  },
+  "state": "complete",
+  "lower_bound": false
+ },
+ {
+  "name": "C56, older C44 record without span_wall_s: a 0.1 s shortfall may be the clocks' rates or a hole, not complete",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": 99.9
+  },
+  "state": "unknown",
+  "lower_bound": true
+ },
+ {
+  "name": "C44 with its wall extent, 10.3 vs 10.2: compared in tenths, not as floats (10.3 - 10.2 > 0.1 in floating point)",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 10.3,
+   "covered_s": 10.2,
+   "span_wall_s": 10.3
+  },
+  "state": "complete",
+  "lower_bound": false
+ },
+ {
+  "name": "C56, older C44 record, 10.3 vs 10.2: within 0.1 s, so unknown, never complete",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 10.3,
+   "covered_s": 10.2
+  },
+  "state": "unknown",
+  "lower_bound": true
+ },
+ {
+  "name": "C44, a 0.2 s shortfall counts",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": 99.8
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C44, a shortfall the stated holes account for adds nothing new (still holes, from the holes)",
+  "window": {
+   "counter_gap_s": 5.0,
+   "counter_gaps_n": 1,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 5.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": 95.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56b: covered_s present and null: coverage cannot be compared, unknown (named)",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": null
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "covered_s"
+  ]
+ },
+ {
+  "name": "C44, edge_gap_s null: uncounted ends of a length not known",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": null,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C44, an unplaced interval",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 1,
+   "span_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C44, a clock-stepped interval near it",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 1,
+   "clock_step_unattributed_s": 1.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "covered_s": 99.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "pre-C44: covered_s equal to span_s does not establish the ends were counted",
+  "window": {
+   "counter_gap_s": 0,
+   "counter_gaps_n": 0,
+   "span_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true
+ },
+ {
+  "name": "pre-C44: the audit r13 record, 81 of 100 s",
+  "window": {
+   "counter_gap_s": 0,
+   "counter_gaps_n": 0,
+   "span_s": 100.0,
+   "covered_s": 81.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "pre-C44: 0.1 s short, within rounding",
+  "window": {
+   "counter_gap_s": 0,
+   "counter_gaps_n": 0,
+   "span_s": 100.0,
+   "covered_s": 99.9
+  },
+  "state": "unknown",
+  "lower_bound": true
+ },
+ {
+  "name": "pre-C44: 10.3 vs 10.2 in tenths",
+  "window": {
+   "counter_gap_s": 0,
+   "counter_gaps_n": 0,
+   "span_s": 10.3,
+   "covered_s": 10.2
+  },
+  "state": "unknown",
+  "lower_bound": true
+ },
+ {
+  "name": "pre-C44: 0.2 s short",
+  "window": {
+   "counter_gap_s": 0,
+   "counter_gaps_n": 0,
+   "span_s": 100.0,
+   "covered_s": 99.8
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "pre-C44: no covered_s or span_s",
+  "window": {
+   "counter_gap_s": 0,
+   "counter_gaps_n": 0
+  },
+  "state": "unknown",
+  "lower_bound": true
+ },
+ {
+  "name": "pre-C44: a stated gap between intervals",
+  "window": {
+   "counter_gap_s": 2.0,
+   "counter_gaps_n": 1,
+   "span_s": 100.0,
+   "covered_s": 98.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "pre-C44: counter_gap_s null without counter_gaps_n (C42: a hole)",
+  "window": {
+   "counter_gap_s": null,
+   "span_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "an empty summary",
+  "window": {},
+  "state": "unknown",
+  "lower_bound": true
+ },
+ {
+  "name": "C56 clock-rate case (audit r16 #10): 100 s of wall intervals each 1.005 s monotonic; the wall union is compared with the wall extent, not the monotonic span_s",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.5,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0,
+   "counted_dt_s": 100.5
+  },
+  "state": "complete",
+  "lower_bound": false
+ },
+ {
+  "name": "C56, older record without span_wall_s: a 0.5 s shortfall of 100.5 s exceeds 0.1% of it, a hole",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.5,
+   "covered_s": 100.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56, older record without span_wall_s: 0.5 s short of 1000.5 s is within 0.1% of it, unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 1000.5,
+   "covered_s": 1000.0
+  },
+  "state": "unknown",
+  "lower_bound": true
+ },
+ {
+  "name": "C56 new record: 0.2 s short of its wall extent is a hole whatever span_s says",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.2,
+   "span_wall_s": 100.0,
+   "covered_s": 99.8
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56 new record: span_s shorter than the wall union (the monotonic clock slower) is no reason for a hole",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 99.5,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "complete",
+  "lower_bound": false
+ },
+ {
+  "name": "audit r16 #2: an edge hole and 18 more unexplained seconds",
+  "window": {
+   "counter_gap_s": 1.0,
+   "counter_gaps_n": 1,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 1.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 81.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "audit r16 #7: only edge_gap_s kept, a partly missing set",
+  "window": {
+   "edge_gap_s": 0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "between_gap_s",
+   "counter_gap_s"
+  ]
+ },
+ {
+  "name": "audit r16 #7: between_gap_s present and null beside otherwise zero fields: a hole of a length not known",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": null,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56: counter_gap_s present and null although counter_gaps_n says none: a present null is a hole",
+  "window": {
+   "counter_gap_s": null,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56: between_gap_s not kept, the rest zero: a required field missing",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0,
+   "unplaced": 0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "between_gap_s"
+  ]
+ },
+ {
+  "name": "C56 invalid: a negative edge_gap_s",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": -1.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "edge_gap_s"
+  ]
+ },
+ {
+  "name": "C56 invalid: a string between_gap_s",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": "unreadable",
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "between_gap_s"
+  ]
+ },
+ {
+  "name": "C56b: a fractional unplaced is not a whole number: invalid, unknown (named)",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0.5,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "unplaced"
+  ]
+ },
+ {
+  "name": "C56 invalid: a string span_wall_s",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": "100",
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "span_wall_s"
+  ]
+ },
+ {
+  "name": "C56: an invalid field beside a real hole is still holes, the invalid field named",
+  "window": {
+   "counter_gap_s": 5.0,
+   "counter_gaps_n": 1,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 5.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": "x",
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 95.0
+  },
+  "state": "holes",
+  "lower_bound": true,
+  "names": [
+   "unplaced"
+  ]
+ },
+ {
+  "name": "C56b: span_wall_s present and null (bounds out of order): unknown (named)",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": null,
+   "span_wall_s": null,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "span_wall_s"
+  ]
+ },
+ {
+  "name": "C56: the required fields zero, unplaced and clock_step_unattributed_s not defined: complete",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "complete",
+  "lower_bound": false
+ },
+ {
+  "name": "C56: counter_gap_s above 0 beside zero parts: contradictory fields are holes",
+  "window": {
+   "counter_gap_s": 2.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 98.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56 invalid: a negative clock_step_unattributed_s",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0,
+   "clock_step_unattributed_s": -0.5
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "clock_step_unattributed_s"
+  ]
+ },
+ {
+  "name": "C56 invalid: a negative counter_gap_s is never a hole nor 0",
+  "window": {
+   "counter_gap_s": -2.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "counter_gap_s"
+  ]
+ },
+ {
+  "name": "C56b audit r17 6: covered_s null beside otherwise complete fields: unknown, never complete",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": null
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "covered_s"
+  ]
+ },
+ {
+  "name": "C56b audit r17 6: covered_s a string: invalid, unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": "bad"
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "covered_s"
+  ]
+ },
+ {
+  "name": "C56b: covered_s not kept at all: unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "covered_s"
+  ]
+ },
+ {
+  "name": "C56b: a negative covered_s is invalid, never a measured shortfall",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": -1
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "covered_s"
+  ]
+ },
+ {
+  "name": "C56b: a negative span_wall_s is invalid",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": -5,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "span_wall_s"
+  ]
+ },
+ {
+  "name": "C56b: an older record's span_s a string: invalid",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": "bad",
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "span_s"
+  ]
+ },
+ {
+  "name": "C56b: an older record's span_s null: unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": null,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "span_s"
+  ]
+ },
+ {
+  "name": "C56b audit r17 6: clock_step_intervals 0.5: invalid count, unknown (runs and the page agree)",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0.5,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "clock_step_intervals"
+  ]
+ },
+ {
+  "name": "C56b: clock_step_intervals negative: invalid count, unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": -1,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "clock_step_intervals"
+  ]
+ },
+ {
+  "name": "C56b: clock_step_intervals a bool: invalid count, unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": true,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "clock_step_intervals"
+  ]
+ },
+ {
+  "name": "C56b: clock_step_intervals null: not known, unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": null,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "clock_step_intervals"
+  ]
+ },
+ {
+  "name": "C56b: counter_gaps_n fractional: invalid count, unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 1.5,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "counter_gaps_n"
+  ]
+ },
+ {
+  "name": "C56b: counter_gaps_n a string: invalid count, unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": "x",
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "counter_gaps_n"
+  ]
+ },
+ {
+  "name": "C56b: unplaced negative: invalid count, unknown",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": -1,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "unplaced"
+  ]
+ },
+ {
+  "name": "C56b: a valid hole wins over an invalid count (precedence)",
+  "window": {
+   "counter_gap_s": 2.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 2.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0.5,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 98.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56b: a valid hole wins over invalid coverage values",
+  "window": {
+   "counter_gap_s": 1.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 1.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": "bad"
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56b audit r17 3: a positive total with zero component holes is a hole",
+  "window": {
+   "counter_gap_s": 1.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 99.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56b: a positive total beyond its parts is a hole, even beside a located one",
+  "window": {
+   "counter_gap_s": 5.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 1.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 95.0
+  },
+  "state": "holes",
+  "lower_bound": true
+ },
+ {
+  "name": "C56b: a positive clock_step_intervals (whole) is not a hole by itself (0 s unattributed, fully covered)",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 2,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "complete",
+  "lower_bound": false
+ },
+ {
+  "name": "C56b: an object as covered_s is invalid",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": 0.0,
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": {}
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "covered_s"
+  ]
+ },
+ {
+  "name": "C56b: a list as edge_gap_s is invalid",
+  "window": {
+   "counter_gap_s": 0.0,
+   "counter_gaps_n": 0,
+   "between_gap_s": 0.0,
+   "edge_gap_s": [],
+   "edge_gaps": [],
+   "clock_step_intervals": 0,
+   "clock_step_unattributed_s": 0.0,
+   "unplaced": 0,
+   "span_s": 100.0,
+   "span_wall_s": 100.0,
+   "covered_s": 100.0
+  },
+  "state": "unknown",
+  "lower_bound": true,
+  "names": [
+   "edge_gap_s"
+  ]
+ }
+]

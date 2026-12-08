@@ -1,0 +1,23 @@
+process_start_time_seconds{cluster="lab"} 1.796638431254E9
+pulsar_producers_count{cluster="lab",namespace="pulsar/lab/192.0.2.9:8080",topic="persistent://pulsar/lab/192.0.2.9:8080/healthcheck"} 0
+pulsar_producers_count{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-3"} 2
+pulsar_producers_count{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-1"} 2
+pulsar_subscription_blocked_on_unacked_messages{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-3",subscription="lab"} 0
+pulsar_subscription_blocked_on_unacked_messages{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-1",subscription="lab"} 0
+# TYPE pulsar_rate_in gauge
+pulsar_rate_in{cluster="lab",namespace="pulsar/lab/192.0.2.9:8080",topic="persistent://pulsar/lab/192.0.2.9:8080/healthcheck"} 0.0
+pulsar_rate_in{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-3"} 0.500
+pulsar_rate_in{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-1"} 0.583
+pulsar_in_messages_total{cluster="lab",namespace="pulsar/lab/192.0.2.9:8080",topic="persistent://pulsar/lab/192.0.2.9:8080/healthcheck"} 290
+pulsar_in_messages_total{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-3"} 1497
+pulsar_in_messages_total{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-1"} 1692
+pulsar_subscription_unacked_messages{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-3",subscription="lab"} 0
+pulsar_subscription_unacked_messages{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-1",subscription="lab"} 0
+pulsar_rate_out{cluster="lab",namespace="pulsar/lab/192.0.2.9:8080",topic="persistent://pulsar/lab/192.0.2.9:8080/healthcheck"} 0.0
+pulsar_rate_out{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-3"} 0.500
+pulsar_rate_out{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-1"} 0.583
+# TYPE pulsar_subscription_back_log gauge
+pulsar_subscription_back_log{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-3",subscription="lab"} 0
+pulsar_subscription_back_log{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-1",subscription="lab"} 0
+pulsar_subscription_consumers_count{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-3",subscription="lab"} 2
+pulsar_subscription_consumers_count{cluster="lab",namespace="lab/demo",topic="persistent://lab/demo/orders-partition-1",subscription="lab"} 2
