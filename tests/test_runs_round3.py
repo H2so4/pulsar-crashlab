@@ -230,7 +230,7 @@ class RecoveryAfterRestoreTest(base.Fixture):
 
 
 class PerPartitionPreconditionTest(base.Fixture):
-    """README: every per-partition reading the experiment needs was read before it starts."""
+    """docs/reference.md: every per-partition reading the experiment needs was read before it starts."""
 
     def failed(self, exp, **kw):
         rec = self.run_exp(exp, **kw)

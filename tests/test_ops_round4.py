@@ -507,7 +507,7 @@ class WrapperBashTest(WrapperHarness):
 
     def test_ops_absent_while_containers_exist_exits_3(self):
         rc, out = self.crashlab([{"match": INVENTORY, "out": "abc123\n"}], "down")
-        self.assertEqual(rc, 3, out)  # README: exits 3; it was 1
+        self.assertEqual(rc, 3, out)  # docs/reference.md: exits 3; it was 1
         self.assertFalse(self.stopped())
 
     def test_nothing_left_stops(self):

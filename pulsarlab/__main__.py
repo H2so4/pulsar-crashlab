@@ -1,4 +1,4 @@
-"""python -m pulsarlab: the cluster lab UI (see README.md)."""
+"""python -m pulsarlab: the cluster lab UI (see README.md and docs/reference.md)."""
 
 import sys
 
