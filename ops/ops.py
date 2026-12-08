@@ -3516,6 +3516,10 @@ JARS: dict = {}  # (container id, started at) -> `ls /pulsar/lib`: fixed while i
 DIGESTS: dict = {}  # image id -> repo digests
 
 
+LOG_TAILS: dict = {}  # (container id, FinishedAt) -> (last log lines, error): read once per ended run
+LOG_TAIL_LINES = 5
+
+
 def versions_view() -> dict:
     """What each container of the project really runs: image reference, image id and digest,
     state and start time, its full id, its IPv4 addresses (ips: [] unless running; null with
@@ -3546,7 +3550,18 @@ def versions_view() -> dict:
         row = {"name": name, "service": c["Config"]["Labels"].get("com.docker.compose.service"),
                "id": c["Id"], "ips": ips, "ips_error": ips_error, "inspected_at": inspected_at,
                "ref": c["Config"]["Image"], "image_id": image, "digests": None, "digests_error": None,
-               "status": st.get("Status"), "started": st.get("StartedAt"), "lib": None, "lib_error": None}
+               "status": st.get("Status"), "started": st.get("StartedAt"), "lib": None, "lib_error": None,
+               # how it last ended, as Docker records it (a container that never stopped has exit_code 0 and a
+               # zero finish time), and for one not running the last lines of its log: why it stopped, in its words
+               "exit_code": st.get("ExitCode"), "finished": st.get("FinishedAt"), "oom_killed": st.get("OOMKilled"),
+               "log_tail": None, "log_tail_error": None}
+        if st.get("Status") not in ("running", "paused"):
+            lk = (c["Id"], st.get("FinishedAt"))
+            if lk not in LOG_TAILS:
+                lg = call(None, ["docker", "logs", "--tail", str(LOG_TAIL_LINES), c["Id"]], timeout=10)
+                LOG_TAILS[lk] = ([ln[:300] for ln in (lg.stdout + lg.stderr).splitlines() if ln.strip()][-LOG_TAIL_LINES:], None) \
+                    if lg.returncode == 0 else (None, (lg.stderr or lg.stdout).strip()[-200:] or f"exit {lg.returncode}")
+            row["log_tail"], row["log_tail_error"] = LOG_TAILS[lk]
         if image not in DIGESTS:
             d = call(None, ["docker", "image", "inspect", "-f", "{{json .RepoDigests}}", image], timeout=20)
             if d.returncode == 0:
@@ -3570,6 +3585,8 @@ def versions_view() -> dict:
         del JARS[key]  # only what the containers run now: the cache stays bounded
     for image in set(DIGESTS) - {c["Image"] for c in insp}:
         del DIGESTS[image]
+    for lk in set(LOG_TAILS) - {(c["Id"], c["State"].get("FinishedAt")) for c in insp}:
+        del LOG_TAILS[lk]
     e = call(None, ["docker", "version", "-f", "{{.Server.Version}}"], timeout=20)
     engine = e.stdout.strip() if e.returncode == 0 else ""
     now_m = mono()  # as the reply is built: the inspection's age on this process's monotonic clock

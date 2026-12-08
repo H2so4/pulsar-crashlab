@@ -389,6 +389,10 @@ class VersionsIdentityTest(Lab):
         self.assertEqual(b1["ips"], [])  # not running
         self.assertTrue(v["started_at"] <= b3["inspected_at"] <= v["read_at"])
         self.assertEqual(len({r["inspected_at"] for r in rows.values()}), 1)  # one inspect for all
+        # a stopped container carries the last lines of its log (why it stopped); a running one none
+        self.assertEqual(b1["log_tail"][-1], "Closed component bookie-server in shutdown hook successfully. Exiting.")
+        self.assertIsNone(b3["log_tail"])
+        self.assertIn("exit_code", b1)
 
     def test_an_address_that_is_not_ipv4_is_null_with_its_error(self):
         self.c("bookie-3")["ip"] = "2001:db8::1"

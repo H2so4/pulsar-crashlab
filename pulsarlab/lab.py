@@ -1651,6 +1651,15 @@ class Lab:
                                                               "inspect_age_s")}
                                        for c in got["containers"]],
                         "mono": time.monotonic(), "read_at": time.time()}
+                # a node that stopped, started, restarted or was recreated since the last read: an event, with
+                # whether a fault was active on it (a bookie that exits on its own after its ZooKeeper session
+                # expired, say, is otherwise only a box turning grey)
+                fc = self.faults_current() if "faults" in self.sources else None
+                for msg in logic.container_changes(getattr(self, "last_containers", None), got["containers"],
+                                                   (fc or {}).get("faults") if fc else None):
+                    self.event("cluster", msg)
+                # the last successful read, whatever failed since: a change during an ops outage is still seen
+                self.last_containers = [dict(c) for c in got["containers"]]
                 for c in got["containers"]:
                     lib = c.pop("lib", None)
                     c["jars"] = None if lib is None else parse_jars(lib)  # unread stays unknown (lib_error)
@@ -2407,6 +2416,8 @@ class Lab:
             conns = {k: prev.get(k) for k in CONNS_KEYS}  # the connection reads that went with those registrations
             registry = {**last_registry, "error": f"dump: {type(e).__name__}: {e}"}
         else:
+            for msg in logic.bookie_registry_changes(last_registry, registry):
+                self.event("cluster", msg)
             now_ids = {r["id"] for r in regs.values()}
             for name, r in (prev.get("regs") or {}).items():  # by raw id: a name can change, the id cannot
                 if r.get("id") is not None and r["id"] not in now_ids and r.get("connected") is False:

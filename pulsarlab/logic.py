@@ -1882,3 +1882,118 @@ def session_timeout_view(reads: dict, assumed) -> dict:
     return {"session_timeout": v, "session_timeout_source": "broker", "session_timeout_key": k,
             "session_timeout_read_at": min(at for _, _, at in ok.values()),
             "session_timeout_err": "; ".join(errs) or None}
+
+
+# ---- container changes between two reads of the ops helper (events) -------------------------------
+
+_NODE = re.compile(r"(bookie|broker|proxy|zookeeper|lab|ops)-(\d+)$")
+
+
+def node_label(container: str) -> str:
+    """A container's label as the fault bench names it: bookie-1, broker-2, proxy-1, zk3."""
+    m = _NODE.search(container or "")
+    if not m:
+        return container
+    return f"zk{m[2]}" if m[1] == "zookeeper" else f"{m[1]}-{m[2]}"
+
+
+def _docker_time(v) -> str | None:
+    """Docker's RFC 3339 time, to the second in UTC; None for its zero time or anything unreadable."""
+    if not isinstance(v, str) or v.startswith("0001-"):
+        return None
+    m = re.match(r"(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)", v)
+    return f"{m[2]} UTC" if m else None
+
+
+def container_changes(prev: list | None, cur: list, faults: list | None) -> list:
+    """What changed in the project's containers between two reads of the ops helper, in words: a
+    container that stopped, started, was paused or unpaused, restarted, was recreated, appeared or
+    went. Facts only: Docker's state, exit code, its own start and finish times, and for one that
+    stopped the last line of its log. Whether a fault was active on it comes from the ops helper's
+    fault list (faults: None when it was not read; then the message says it is not known). The
+    first read (prev None) reports nothing: there is nothing to compare with."""
+    if prev is None:
+        return []
+    labels = {f.get("label") for f in faults or [] if isinstance(f, dict)}
+    kinds = {f.get("label"): f.get("kind") for f in faults or [] if isinstance(f, dict)}
+
+    def why(label):
+        if faults is None:
+            return "whether a fault was active on it is not known (the fault list was not read)"
+        if label in labels:
+            return f"while a {kinds.get(label) or 'fault'} fault the ops helper holds was active on it"
+        return "with no fault on it in the ops helper's fault list"
+
+    def ended(c):
+        code, fin = c.get("exit_code"), _docker_time(c.get("finished"))
+        bits = [f"exit code {code}" if isinstance(code, int) and not isinstance(code, bool) else "exit code not reported"]
+        if c.get("oom_killed") is True:
+            bits.append("killed by the kernel for running out of memory")
+        bits.append(f"Docker's finish time {fin}" if fin else "finish time not reported")
+        tail = c.get("log_tail")
+        last = tail[-1] if isinstance(tail, list) and tail and isinstance(tail[-1], str) else None
+        log = (f"; its last log line: {last.strip()[:200]}" if last else
+               f"; its log was not read ({c.get('log_tail_error')})" if c.get("log_tail_error") else "")
+        return f"({'; '.join(bits)}){log}"
+
+    before = {c.get("name"): c for c in prev if isinstance(c, dict)}
+    now = {c.get("name"): c for c in cur if isinstance(c, dict)}
+    out = []
+    for name in sorted(set(before) | set(now), key=str):
+        a, b, label = before.get(name), now.get(name), node_label(name)
+        if a is None:
+            out.append(f"{label}: a new container appeared ({b.get('status')})")
+            continue
+        if b is None:
+            out.append(f"{label}: its container is no longer listed by Docker (it was {a.get('status')}), {why(label)}")
+            continue
+        sa, sb = a.get("status"), b.get("status")
+        if a.get("id") != b.get("id"):
+            out.append(f"{label}: its container was recreated (now {sb}), {why(label)}")
+        elif sa != sb:
+            if sb in ("exited", "dead"):
+                out.append(f"{label}: stopped {ended(b)}, {why(label)}")
+            elif sb == "running" and sa == "paused":
+                out.append(f"{label}: unpaused, {why(label)}")
+            elif sb == "running":
+                st = _docker_time(b.get("started"))
+                out.append(f"{label}: running again (Docker's start time {st or 'not reported'}), {why(label)}")
+            elif sb == "paused":
+                out.append(f"{label}: paused, {why(label)}")
+            else:
+                out.append(f"{label}: Docker now reports it {sb} (was {sa}), {why(label)}")
+        elif sb == "running" and a.get("started") != b.get("started"):
+            st = _docker_time(b.get("started"))
+            out.append(f"{label}: restarted between two reads (Docker's start time {st or 'not reported'}; "
+                       f"its last run ended {ended(b)}), {why(label)}")
+    return out
+
+
+def bookie_registry_changes(prev: dict | None, cur: dict | None) -> list:
+    """Bookies joining, leaving or switching between writable and read-only in ZooKeeper's registry
+    (/ledgers/available and /ledgers/available/readonly), between two successful dumps, in words.
+    A registry that was not read (None, or a list that is None) reports nothing."""
+    def state(reg):
+        if not isinstance(reg, dict) or reg.get("bookies") is None or reg.get("bookies_readonly") is None:
+            return None
+        out = {x.get("name"): "read-only" for x in reg["bookies_readonly"] if isinstance(x, dict)}
+        out.update({x.get("name"): "writable" for x in reg["bookies"] if isinstance(x, dict)})
+        return out
+    a, b = state(prev), state(cur)
+    if a is None or b is None:
+        return []
+    out = []
+    for name in sorted(set(a) | set(b), key=str):
+        was, now = a.get(name), b.get(name)
+        if was == now:
+            continue
+        if now is None:
+            out.append(f"{name}'s registration left ZooKeeper's bookie registry (it was {was}): BookKeeper "
+                       "clients no longer see it as an available bookie")
+        elif was is None:
+            out.append(f"{name} registered in ZooKeeper's bookie registry as {now}")
+        else:
+            out.append(f"{name} is now registered {now} (was {was})"
+                       + (": it takes no new writes (BookKeeper does this when a disk passes its usage threshold, or "
+                          "when an operator sets it)" if now == "read-only" else ""))
+    return out

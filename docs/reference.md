@@ -1696,6 +1696,23 @@ The same rule holds for the readings these are built from:
   "nothing done" only when its record kept `mutated: false`; an older refused record
   without it says "refused (whether anything changed is not recorded)".
 
+### Node changes in the event log
+
+Every 10 s the lab reads every container of the project from the ops helper (`docker inspect`).
+Between two successful reads, a container that stopped, started, was paused or unpaused,
+restarted, was recreated, appeared or went becomes an event. The event gives Docker's state,
+exit code and its own start or finish time, says whether the kernel killed it for running out
+of memory, and for a stopped container gives the last line of its log (the ops helper reads the
+last 5 lines once per run that ended). It also says whether the ops helper's fault list had a
+fault on that node, or that the list was not read. So a node that stops on its own is named as
+such. For example, a bookie paused for longer than its ZooKeeper session finds the session
+expired when it is unpaused, and shuts itself down with exit code 0. A change is seen up to 10 s
+after it happened; Docker's own time says when it did.
+
+Bookies joining, leaving, or switching between writable and read-only in ZooKeeper's bookie
+registry (`/ledgers/available` and its `readonly` child) are events too, read from each
+ZooKeeper dump.
+
 ### What the observer reads
 
 The observer only reads, and changes nothing in the cluster. Each read is one that cannot

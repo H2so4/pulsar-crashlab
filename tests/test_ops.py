@@ -333,6 +333,8 @@ class FakeDocker:
             return self.done(0, "pulsar-broker-4.0.14.jar\n")
         if verb == "version":
             return self.done(0, "27.0.0\n")
+        if verb == "logs":  # a stopped container's last lines (versions_view)
+            return self.done(0, "starting\nClosed component bookie-server in shutdown hook successfully. Exiting.\n")
         raise AssertionError(f"unexpected command {args}")
 
     def inspect(self, rest):
